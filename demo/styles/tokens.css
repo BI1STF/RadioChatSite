@@ -1,0 +1,150 @@
+/* ============================================================
+ * RadioChat · iOS / Android 共用 Web 页面 Demo
+ * tokens.css —— 设计令牌
+ *
+ * 约定：
+ *   1. 页面与组件不得写死颜色/字号/圆角，一律引用本文件的 CSS 变量；
+ *   2. iOS 与 Android 的差异只允许通过 [data-platform] 覆盖令牌实现，
+ *      页面代码无需感知平台；
+ *   3. 深色模式通过 [data-theme="dark"] 覆盖同名字段，页面无需额外适配。
+ * ============================================================ */
+
+:root {
+  /* —— 品牌色：深蓝，呼应无线电 / 航空领域 —— */
+  --rc-accent: #2563eb;
+  --rc-accent-strong: #1d4ed8;
+  --rc-accent-soft: rgba(37, 99, 235, 0.12);
+
+  /* —— 背景与容器 —— */
+  --rc-bg: #f1f4f9;
+  --rc-surface: #ffffff;
+  --rc-surface-2: #f7f9fc;
+  --rc-surface-3: #e8edf6;
+  --rc-overlay: rgba(14, 22, 38, 0.44);
+
+  /* —— 文本 —— */
+  --rc-text: #0e1626;
+  --rc-text-2: #5b6b82;
+  --rc-text-3: #93a1b5;
+  --rc-text-inverse: #ffffff;
+
+  /* —— 分隔线 —— */
+  --rc-sep: rgba(14, 22, 38, 0.09);
+  --rc-hairline: rgba(14, 22, 38, 0.16);
+
+  /* —— 语义色（连接状态灯 / 消息状态）—— */
+  --rc-green: #10b981;
+  --rc-blue: #3b82f6;
+  --rc-orange: #f59e0b;
+  --rc-red: #ef4444;
+  --rc-purple: #8b5cf6;
+
+  /* 存储分类配色：环形弧段与明细行色点共用（第 8 名起统一中性色） */
+  --rc-cat-1: #2563eb;
+  --rc-cat-2: #0ea5e9;
+  --rc-cat-3: #10b981;
+  --rc-cat-4: #f59e0b;
+  --rc-cat-5: #8b5cf6;
+  --rc-cat-6: #ec4899;
+  --rc-cat-7: #14b8a6;
+  --rc-cat-other: #94a3b8;
+
+  /* —— 尺寸 —— */
+  --rc-status-h: 44px;
+  --rc-nav-h: 52px;
+  --rc-tab-h: 58px;
+  --rc-radius-sm: 8px;
+  --rc-radius: 12px;
+  --rc-radius-lg: 18px;
+  --rc-radius-pill: 999px;
+  --rc-gap: 10px;
+  --rc-pad: 16px;
+
+  /* —— 字体 —— */
+  --rc-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  --rc-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* —— 阴影 —— */
+  --rc-shadow-1: 0 1px 2px rgba(14, 22, 38, 0.06);
+  --rc-shadow-2: 0 6px 20px rgba(14, 22, 38, 0.1);
+  --rc-shadow-3: 0 18px 46px rgba(14, 22, 38, 0.18);
+
+  --rc-dur: 0.22s;
+  --rc-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Android 令牌覆盖：字体族与导航栏高度按 Material 规范微调 */
+[data-platform="android"] {
+  --rc-font: Roboto, "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --rc-nav-h: 56px;
+  --rc-radius: 16px;
+}
+
+/* 深色主题
+ * 层级策略（方案 A · 明度阶梯）：背景压低一档、卡片提亮一档，
+ * 再配合深色专用阴影与顶部高光，保证「外壳 / 卡片 / 卡片内块」可辨。
+ */
+[data-theme="dark"] {
+  --rc-bg: #05080f;
+  --rc-surface: #172234;
+  --rc-surface-2: #202d43;
+  --rc-surface-3: #2a3a54;
+  --rc-overlay: rgba(1, 4, 10, 0.66);
+  --rc-text: #f2f6fd;
+  --rc-text-2: #a9bad2;
+  --rc-text-3: #8b9db6;
+  --rc-sep: rgba(255, 255, 255, 0.1);
+  --rc-hairline: rgba(255, 255, 255, 0.22);
+  --rc-accent: #4d8bff;
+  --rc-accent-strong: #3b78f0;
+  --rc-accent-soft: rgba(77, 139, 255, 0.2);
+  --rc-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --rc-shadow-2: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --rc-shadow-3: 0 24px 60px rgba(0, 0, 0, 0.62);
+  /* 深色下分类配色提亮一档，保证在深底上仍可区分 */
+  --rc-cat-1: #4d8bff;
+  --rc-cat-2: #38bdf8;
+  --rc-cat-3: #34d399;
+  --rc-cat-4: #fbbf24;
+  --rc-cat-5: #a78bfa;
+  --rc-cat-6: #f472b6;
+  --rc-cat-7: #2dd4bf;
+  --rc-cat-other: #64748b;
+}
+
+/* ============================================================
+ * 演示台（左侧说明面板）令牌
+ * ============================================================ */
+
+:root {
+  --demo-bg: #0d1424;
+  --demo-bg-2: #131c30;
+  --demo-line: rgba(255, 255, 255, 0.1);
+  --demo-text: #e8eefb;
+  --demo-text-2: #9aa9c4;
+  --demo-text-3: #6b7c9c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 演示台固定深色底，避免浅色页面下左侧说明面板刺眼 */
+body {
+  background: var(--demo-bg);
+  color: var(--demo-text);
+}

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RadioChat · iOS / Android 共用 Web 页面 Demo</title>
+    <link rel="stylesheet" href="styles/tokens.css?v=20261214a" />
+    <link rel="stylesheet" href="styles/shell.css?v=20261216c" />
+    <link rel="stylesheet" href="styles/pages.css?v=20261221g" />
+    <link rel="stylesheet" href="styles/map.css?v=20261219a" />
+  </head>
+  <body>
+    <div class="demo-root">
+      <!-- 左侧：演示说明与调试面板 -->
+      <aside class="demo-panel">
+        <h1 class="demo-title">RadioChat 共用 Web 页面</h1>
+        <p class="demo-sub">
+          同一份 Web 页面代码由 <code>WKWebView</code> 与 <code>WebView</code> 复用。
+          左侧可切换承载平台、主题与语言，并实时观察 Bridge 调用日志；
+          右侧为真机外壳中的完整页面效果。所有资源本地内联，运行期零网络请求。
+        </p>
+        <a class="demo-link" href="desktop.html">切换到桌面端 Demo →</a>
+
+        <div class="demo-block">
+          <div class="demo-block-title" data-i18n="web.platform">承载平台</div>
+          <div class="demo-controls"><div class="demo-seg" id="platformSeg"></div></div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block-title" data-i18n="web.theme">主题</div>
+          <div class="demo-controls"><div class="demo-seg" id="themeSeg"></div></div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block-title" data-i18n="web.language">语言</div>
+          <div class="demo-controls"><div class="demo-seg" id="langSeg"></div></div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block-title" data-i18n="web.pages.title">页面清单与路由</div>
+          <div class="demo-pages" id="pageList"></div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block-title" data-i18n="web.components.title">反馈组件与原生事件模拟</div>
+          <div class="demo-controls" id="actionBar"></div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block-title">Bridge Log</div>
+          <div class="demo-log" id="demoLog"><div class="demo-log-empty">等待握手…</div></div>
+        </div>
+      </aside>
+
+      <!-- 右侧：真机外壳中的 Web 容器 -->
+      <main class="demo-stage">
+        <div class="device-frame" id="deviceFrame" data-platform="ios">
+          <div class="device-notch"></div>
+          <div id="rcApp"></div>
+          <div class="device-home"></div>
+        </div>
+      </main>
+    </div>
+
+    <!-- 依赖顺序：i18n → mock 原生 → bridge → 图形视图 → 骨架 → 页面 → 装配 -->
+    <script src="vendor/qrcode-generator.js"></script>
+    <script src="vendor/gifenc.js"></script>
+    <script src="js/qr-encode.js?v=20261104b"></script>
+    <script src="vendor/satellite.min.js"></script>
+    <script src="js/i18n.js?v=20261221f"></script>
+    <script src="js/satellite-ephemeris.js?v=20261219a"></script>
+    <script src="js/mock-native.js?v=20261219b"></script>
+    <script src="js/bridge.js?v=20261220h"></script>
+    <script src="js/aprs-devices.js?v=20261221a"></script>
+    <script src="js/unread.js?v=20261116c"></script>
+    <script src="js/views.js?v=20261104b"></script>
+    <script src="js/coord.js?v=20261217b"></script>
+    <script src="js/map/config.js?v=20261104b"></script>
+    <script src="js/map/provider.js?v=20261104b"></script>
+    <script src="js/map/tianditu.js?v=20261104b"></script>
+    <script src="js/map/viewport.js?v=20261104b"></script>
+    <script src="js/map/symbol-names.js?v=20261207b"></script>
+    <script src="js/map/symbol-names-zh.js?v=20261214a"></script>
+    <script src="js/map/symbols.js?v=20261214a"></script>
+    <script src="js/map/station-style.js?v=20261214a"></script>
+    <script src="js/map/view.js?v=20261208f"></script>
+    <script src="js/map/grid.js?v=20261207b"></script>
+    <script src="js/map/grid-view.js?v=20261208f"></script>
+    <script src="js/map/raster.js?v=20261217c"></script>
+    <script src="js/map/raster-view.js?v=20261208f"></script>
+    <script src="js/map/overview.js?v=20261104b"></script>
+    <script src="js/map/mini.js?v=20261104b"></script>
+    <script src="js/nav-wave.js?v=20261104b"></script>
+    <script src="js/shell.js?v=20261221c"></script>
+    <script src="js/pages/option-picker.js?v=20261214a"></script>
+    <script src="js/session.js?v=20261212a"></script>
+    <script src="js/legal.js?v=20261104b"></script>
+    <script src="js/contacts.js?v=20261212a"></script>
+    <script src="js/pages/chat.js?v=20261221d"></script>
+    <script src="js/pages/map.js?v=20261219a"></script>
+    <script src="js/pages/map-offline-regions.js?v=20261217d"></script>
+    <script src="js/pages/image-preview.js?v=20261220x"></script>
+    <script src="js/pages/image-viewer.js"></script>
+    <script src="js/pages/image-history.js"></script>
+    <script src="js/pages/cw-channel.js?v=20261220y"></script>
+    <script src="js/pages/satellite.js?v=20261216e"></script>
+    <script src="js/pages/device.js?v=20261221b"></script>
+    <script src="js/pages/audio.js?v=20261104b"></script>
+    <script src="js/pages/qr-generator.js?v=20261104b"></script>
+    <script src="js/pages/aprs-passcode.js?v=20261207a"></script>
+    <script src="js/pages/aprs-symbol-picker.js?v=20261207b"></script>
+    <script src="js/pages/kiss-device-picker.js?v=20261212a"></script>
+    <script src="js/pages/settings.js?v=20261221d"></script>
+    <script src="js/pages/legal.js?v=20261104b"></script>
+    <script src="js/pages/scan.js?v=20261104b"></script>
+    <script src="js/pages/contacts.js?v=20261221b"></script>
+    <script src="js/pages/storage.js?v=20261217a"></script>
+    <script src="js/pages/phrases.js?v=20261221b"></script>
+    <script src="js/pages/showcase.js?v=20261104b"></script>
+    <script src="js/app.js?v=20261221b"></script>
+    <script src="js/embed-agent.js?v=20261219a"></script>
+  </body>
+
+</html>

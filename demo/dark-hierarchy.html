@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RadioChat · 暗色模式层级改进对比</title>
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/dark-hierarchy.css" />
+  </head>
+  <body>
+    <header class="dh-head">
+      <div>
+        <p class="dh-kicker">RadioChat · 设计验证</p>
+        <h1 class="dh-title">暗色模式界面层级 · 三个改进方案</h1>
+        <p class="dh-sub">
+          改进前暗色令牌的背景与卡片明度差仅约 1.1:1，深色阴影又不可见，卡片、分组、
+          导航栏与 Tab 栏容易「糊」成一片。方案 A 已作为当前暗色基线落地；下面三列保留
+          当时的三种候选，用同一份 <code>doc/pages-demo</code> 页面实时渲染，B / C 供后续参考。
+        </p>
+      </div>
+
+      <div class="dh-tools">
+        <div class="dh-tool">
+          <span class="dh-tool-label">预览页面</span>
+          <div class="dh-seg" id="pageSeg"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="dh-board" id="board"></main>
+
+    <footer class="dh-foot">
+      <p>
+        预览为真实页面（Bridge 走 mock 原生），可滚动、可切换 Tab；
+        三列共用同一个页面路由，切换上方「预览页面」会同步刷新。
+      </p>
+      <p>
+        方案 A 已作为当前暗色基线落到 <code>shared-web/styles/tokens.css</code> 与
+        <code>shell.css</code> / <code>pages.css</code>；B / C 保留为后续备选。
+      </p>
+      <p><a href="index.html">← 返回演示台</a></p>
+    </footer>
+
+    <script>
+      /* ============================================================
+       * 看板装配：页面切换 + 三个方案列
+       * ============================================================ */
+      (function () {
+        var PAGES = [
+          { id: "chat", label: "会话" },
+          { id: "settings", label: "设置" },
+          { id: "device", label: "设备" }
+        ];
+
+        var VARIANTS = [
+          {
+            id: "a",
+            label: "方案 A · 已采用",
+            name: "明度阶梯",
+            summary: "压暗内容底色、提亮卡片与外壳，用「外壳亮、内容暗」的方向把层级拉开。",
+            points: [
+              "背景 #05080f、卡片 #172234，明度差从 1.1:1 提到约 1.25:1",
+              "深色专用阴影 + 顶部 1px 高光，卡片重新「浮」起来",
+              "次级文字 #6f819a → #8b9db6，小字号更清楚",
+              "导航栏 / Tab 栏与内容区一明一暗，外壳边界明确"
+            ],
+            fit: "信息密集的列表页，改动集中在令牌层，风险最低"
+          },
+          {
+            id: "b",
+            label: "方案 B",
+            name: "描边分层",
+            summary: "表面明度保持克制，用 1px 描边与更实的分隔线划分层级，不再依赖阴影。",
+            points: [
+              "卡片描边提到 28% 白、分隔线 13% 白，边界一眼可见",
+              "去掉深色下失效的阴影，列表更接近系统深色设置页",
+              "输入框下沉一档 + 实描边，与卡片明确区分",
+              "当前 Tab 用 2px 短横线标记，替代不可见的阴影"
+            ],
+            fit: "追求干净、扁平观感，改动量最小，几乎没有配色风险"
+          },
+          {
+            id: "c",
+            label: "方案 C",
+            name: "色温分层",
+            summary: "把内容区整体抬亮，外壳下沉为更深的冷色，形成「内容浮起、外壳后退」的层次。",
+            points: [
+              "内容底 #0a1526 比外壳 #070d18 更亮，页面主体先跳出来",
+              "卡片冷色渐变 + 冷色描边，形成底 / 卡片 / 控件三档",
+              "导航与 Tab 栏下沉并加冷色细线，与内容区明确分段",
+              "强调色提到 #5b95ff，焦点、选中态与状态灯更醒目"
+            ],
+            fit: "希望暗色也有品牌气质，适合作为长期视觉方向"
+          }
+        ];
+
+        var state = { page: "chat" };
+
+        function byId(id) {
+          return document.getElementById(id);
+        }
+
+        function previewUrl(variant) {
+          return (
+            "preview.html?theme=dark&platform=ios&page=" + state.page +
+            "&variant=" + variant
+          );
+        }
+
+        function buildSeg() {
+          var host = byId("pageSeg");
+          host.innerHTML = "";
+          PAGES.forEach(function (page) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.textContent = page.label;
+            button.setAttribute("aria-pressed", String(page.id === state.page));
+            button.addEventListener("click", function () {
+              if (state.page === page.id) return;
+              state.page = page.id;
+              buildSeg();
+              buildBoard();
+            });
+            host.appendChild(button);
+          });
+        }
+
+        function column(variant) {
+          var col = document.createElement("section");
+          col.className = "dh-col";
+          col.setAttribute("data-tone", variant.id);
+
+          var head = document.createElement("div");
+          head.className = "dh-col-head";
+          head.innerHTML =
+            '<span class="dh-col-label"><i></i>' + variant.label + "</span>" +
+            '<h2 class="dh-col-name">' + variant.name + "</h2>" +
+            '<p class="dh-col-summary">' + variant.summary + "</p>";
+
+          var deviceWrap = document.createElement("div");
+          deviceWrap.className = "dh-device-wrap";
+          var device = document.createElement("div");
+          device.className = "dh-device";
+          var iframe = document.createElement("iframe");
+          iframe.src = previewUrl(variant.id);
+          iframe.title = variant.label + " " + variant.name + " 预览";
+          device.appendChild(iframe);
+          device.insertAdjacentHTML(
+            "beforeend",
+            '<span class="dh-notch"></span><span class="dh-home"></span>'
+          );
+          deviceWrap.appendChild(device);
+
+          var points = document.createElement("ul");
+          points.className = "dh-points";
+          variant.points.forEach(function (text) {
+            var item = document.createElement("li");
+            item.textContent = text;
+            points.appendChild(item);
+          });
+
+          var fit = document.createElement("p");
+          fit.className = "dh-fit";
+          fit.innerHTML = "<b>适合：</b>" + variant.fit;
+
+          var open = document.createElement("a");
+          open.className = "dh-open";
+          open.href = previewUrl(variant.id);
+          open.target = "_blank";
+          open.rel = "noopener";
+          open.textContent = "单独打开 ↗";
+
+          col.appendChild(head);
+          col.appendChild(deviceWrap);
+          col.appendChild(points);
+          col.appendChild(fit);
+          col.appendChild(open);
+          return col;
+        }
+
+        function buildBoard() {
+          var board = byId("board");
+          board.innerHTML = "";
+          VARIANTS.forEach(function (variant) {
+            board.appendChild(column(variant));
+          });
+        }
+
+        buildSeg();
+        buildBoard();
+      })();
+    </script>
+  </body>
+</html>

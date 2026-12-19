@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="light" data-platform="ios">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RadioChat · 桌面端远程界面 Demo</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/desktop.css?v=20261219a" />
+  </head>
+  <body class="desk-body">
+    <div class="desk-demo" id="deskDemo" data-skin="instrument" data-mode="light">
+      <!-- 演示控制条：连接状态 + 手机端预览 + 语言 -->
+      <header class="desk-demo-bar">
+        <div class="desk-demo-title">
+          <strong data-i18n="web.desktop.title"></strong>
+          <span class="desk-demo-hint" data-i18n="web.desktop.hint"></span>
+        </div>
+        <div class="desk-demo-controls">
+          <a class="desk-demo-link" href="index.html">切换到移动端 Demo →</a>
+          <label>
+            <span data-i18n="web.desktop.state"></span>
+            <div class="desk-seg" id="stateSeg"></div>
+          </label>
+          <label>
+            <span data-i18n="web.desktop.phone"></span>
+            <div class="desk-seg" id="phoneSeg"></div>
+          </label>
+          <label>
+            <span data-i18n="web.language"></span>
+            <div class="desk-seg" id="langSeg"></div>
+          </label>
+        </div>
+      </header>
+
+      <div class="desk-stage">
+        <!-- 桌面 App：左导航 / 中消息 / 右地图 -->
+        <div class="desk-app" id="deskApp" data-state="unpaired" data-nav="expanded">
+          <nav class="desk-nav">
+            <div class="desk-nav-head">
+              <div class="desk-brand">
+                <div class="desk-brand-logo">RC</div>
+                <div class="desk-brand-text">
+                  <div class="desk-brand-name">RadioChat</div>
+                  <div class="desk-brand-call" id="brandCall">BI1STF-7</div>
+                </div>
+              </div>
+            </div>
+            <div class="desk-link-status">
+              <i class="desk-link-dot" id="linkDot" data-tone="off"></i>
+              <span class="desk-link-text" id="linkText">—</span>
+            </div>
+            <div class="desk-radio-status">
+              <i class="desk-link-dot" id="radioDot" data-tone="off"></i>
+              <span class="desk-radio-text" id="radioText">—</span>
+            </div>
+            <div class="desk-nav-items" id="navList"></div>
+            <div class="desk-nav-foot">
+              <div class="desk-nav-foot-main">
+                <button
+                  class="desk-nav-toggle desk-lock-btn"
+                  type="button"
+                  id="lockBtn"
+                  aria-label="锁屏"
+                  title="锁屏"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                    <path d="M7 10V7a5 5 0 0 1 10 0v3h1.2A1.8 1.8 0 0 1 20 11.8v8.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 20.2v-8.4A1.8 1.8 0 0 1 5.8 10H7Zm2 0h6V7a3 3 0 0 0-6 0v3Z" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button
+                  class="desk-nav-toggle"
+                  type="button"
+                  id="skinToggle"
+                  aria-label="切换到纸感"
+                >仪</button>
+                <button
+                  class="desk-nav-toggle"
+                  type="button"
+                  id="modeToggle"
+                  aria-label="切换到暗色模式"
+                >☾</button>
+              </div>
+              <button
+                class="desk-nav-toggle"
+                type="button"
+                id="navToggle"
+                aria-expanded="true"
+                aria-label="收起菜单"
+              >«</button>
+            </div>
+          </nav>
+
+          <main class="desk-page">
+            <div class="desk-page-head">
+              <button type="button" class="desk-back" id="pageBack" hidden data-i18n="desktop.back"></button>
+              <h2 class="desk-page-title" id="pageTitle"></h2>
+              <span class="desk-page-meta" id="pageMeta"></span>
+              <button type="button" class="desk-head-action" id="cardEntry" hidden data-i18n="desktop.chat.sendCard"></button>
+              <button type="button" class="desk-head-action" id="imageEntry" hidden data-i18n="desktop.chat.sendImage"></button>
+              <button type="button" class="desk-head-action" id="cwEntry" hidden data-i18n="desktop.nav.cw"></button>
+              <button type="button" class="desk-head-action" id="satelliteRefreshEntry" hidden></button>
+            </div>
+
+            <section class="desk-view" data-view="chat">
+              <div class="desk-busy-hint" id="busyHint" hidden></div>
+              <div class="desk-chat-target" id="chatTargetBar" hidden>
+                <span id="chatTargetText"></span>
+                <button type="button" id="chatTargetPick" hidden data-i18n="chat.target.change"></button>
+                <button type="button" id="chatTargetBack" data-i18n="desktop.chat.backBroadcast"></button>
+              </div>
+              <div class="desk-msg-list" id="msgList"></div>
+              <div class="desk-composer-wrap">
+                <div class="desk-phrase-pop" id="phrasePop" hidden></div>
+                <form class="desk-composer" id="composer">
+                  <button type="button" class="desk-phrase-btn" id="phraseToggle" data-i18n="desktop.phrases.title"></button>
+                  <textarea id="composerInput" rows="1" data-i18n-placeholder="desktop.chat.placeholder"></textarea>
+                  <span class="desk-frag-hint" id="fragHint" hidden></span>
+                  <button type="submit" id="sendBtn" data-i18n="desktop.chat.send"></button>
+                </form>
+              </div>
+            </section>
+
+            <section class="desk-view" data-view="contacts" hidden>
+              <div class="desk-toolbar" id="contactTools"></div>
+              <div class="desk-list" id="contactList"></div>
+              <div class="desk-detail" id="contactDetail" hidden></div>
+            </section>
+
+            <section class="desk-view" data-view="map" hidden>
+              <div class="desk-list" id="stationList"></div>
+            </section>
+
+            <section class="desk-view" data-view="cw" hidden>
+              <div class="desk-list" id="cwList"></div>
+            </section>
+
+            <section class="desk-view" data-view="phrases" hidden>
+              <div class="desk-toolbar" id="phraseTools"></div>
+              <div class="desk-list" id="phraseList"></div>
+            </section>
+
+            <section class="desk-view" data-view="satellite" hidden>
+              <div class="desk-toolbar" id="satelliteTools"></div>
+              <div class="desk-list" id="satelliteList"></div>
+            </section>
+
+            <section class="desk-view" data-view="settings" hidden>
+              <div class="desk-list desk-settings" id="settingsList"></div>
+              <div class="desk-list" id="settingsSubBody" hidden></div>
+            </section>
+          </main>
+
+          <main class="desk-main">
+            <div class="desk-map">
+              <aside class="desk-satellite-panel" id="satelliteDetail" hidden></aside>
+              <div class="desk-map-toolbar">
+                <div class="desk-chip" id="mapZoomChip">z12</div>
+                <div class="desk-chip" id="mapCount">0 个台站</div>
+                <div class="desk-chip" id="tileStats">—</div>
+                <button type="button" class="desk-chip" id="mapClearTrack" hidden data-i18n="desktop.map.clearTrack"></button>
+                <div class="desk-map-toolbar-right">
+                  <div class="desk-map-online" id="mapOnlineControl" hidden>
+                    <button type="button" class="desk-chip desk-map-online-toggle" id="mapOnlineToggle" aria-haspopup="menu" aria-expanded="false">
+                      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3.2"></circle>
+                        <path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 7.6a6.2 6.2 0 0 1 0 8.8"></path>
+                        <path d="M4.8 4.8a10.2 10.2 0 0 0 0 14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"></path>
+                      </svg>
+                      <span id="mapOnlineToggleText"></span>
+                    </button>
+                    <div class="desk-map-online-panel" id="mapOnlinePanel" role="menu" hidden></div>
+                  </div>
+                  <div class="desk-map-layer" id="mapLayerControl" hidden>
+                    <button type="button" class="desk-chip desk-map-layer-toggle" id="mapLayerToggle" aria-haspopup="menu" aria-expanded="false">
+                      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3 3 8l9 5 9-5-9-5z"></path>
+                        <path d="m3 13 9 5 9-5"></path>
+                      </svg>
+                      <span id="mapLayerToggleText"></span>
+                    </button>
+                    <div class="desk-map-layer-panel" id="mapLayerPanel" role="menu" hidden></div>
+                  </div>
+                  <div class="desk-map-layers" id="mapProviderChips" role="group" data-i18n="desktop.map.layers" data-i18n-attr="aria-label"></div>
+                </div>
+              </div>
+              <div class="desk-map-canvas" id="mapCanvas">
+                <div class="desk-tile-layer" id="tileLayer"></div>
+                <canvas class="desk-grid-layer" id="gridLayer"></canvas>
+                <svg class="desk-track-layer" id="trackLayer"></svg>
+                <div class="desk-dot-layer" id="dotLayer"></div>
+              </div>
+              <div class="desk-map-attribution" id="mapAttribution"></div>
+              <div class="desk-map-zoom">
+                <button type="button" id="mapRecenter" class="desk-map-recenter is-disabled" disabled aria-label="回到站台位置">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"></path>
+                    <circle cx="12" cy="10" r="2.5"></circle>
+                  </svg>
+                </button>
+                <button type="button" id="zoomIn" aria-label="放大">+</button>
+                <button type="button" id="zoomOut" aria-label="缩小">−</button>
+              </div>
+              <div class="desk-map-scale" id="mapScale">
+                <span class="desk-map-scale-text" id="mapScaleText"></span>
+                <i class="desk-map-scale-line" id="mapScaleLine"></i>
+              </div>
+              <div class="desk-map-legend">
+                <span><i style="background: var(--rc-green)"></i>本机</span>
+                <span><i style="background: var(--rc-blue)"></i>射频台站</span>
+                <span><i style="background: var(--rc-purple)"></i>在线台站</span>
+              </div>
+            </div>
+          </main>
+
+          <!-- 表单弹层 -->
+          <div class="desk-modal" id="formModal" hidden>
+            <form class="desk-modal-card" id="formCard" novalidate>
+              <div class="desk-modal-title" id="formTitle"></div>
+              <div class="desk-form-fields" id="formFields"></div>
+              <div class="desk-form-error" id="formError"></div>
+              <div class="desk-modal-actions">
+                <button type="button" id="formCancel" data-i18n="desktop.form.cancel"></button>
+                <button type="submit" class="desk-form-submit" data-i18n="desktop.form.save"></button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 常用正则示例弹层 -->
+          <div class="desk-modal desk-modal-top" id="regexHelpModal" hidden>
+            <div class="desk-modal-card desk-regex-card">
+              <div class="desk-modal-title" data-i18n="settings.digipeater.regex_help.title"></div>
+              <div class="desk-regex-list" id="regexHelpList"></div>
+              <div class="desk-form-note" data-i18n="settings.digipeater.regex_help.note"></div>
+              <div class="desk-modal-actions">
+                <button type="button" id="regexHelpTry" data-i18n="settings.digipeater.regex_help.try"></button>
+                <button type="button" id="regexHelpClose" data-i18n="desktop.message.close"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- APRS 图标选择弹层 -->
+          <div class="desk-modal" id="symbolModal" hidden>
+            <div class="desk-modal-card desk-symbol-card">
+              <div class="desk-modal-title" data-i18n="desktop.settings.symbolPick"></div>
+              <div class="desk-symbol-tabs">
+                <button type="button" id="symTabPrimary" data-i18n="desktop.settings.symbolPrimary"></button>
+                <button type="button" id="symTabAlternate" data-i18n="desktop.settings.symbolAlternate"></button>
+              </div>
+              <div class="desk-symbol-grid" id="symbolGrid"></div>
+              <div class="desk-modal-actions">
+                <button type="button" id="symbolClose" data-i18n="desktop.message.close"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 语音通路自检弹层 -->
+          <div class="desk-modal" id="selftestModal" hidden>
+            <div class="desk-modal-card">
+              <div class="desk-modal-title" data-i18n="desktop.selftest.title"></div>
+              <div class="desk-selftest-level">
+                <span data-i18n="desktop.device.level"></span>
+                <div class="desk-level-bar"><i id="selftestLevel"></i></div>
+                <b id="selftestLevelText">0%</b>
+              </div>
+              <pre class="desk-modal-body" id="selftestBody"></pre>
+              <div class="desk-modal-actions">
+                <button type="button" id="selftestTone" data-i18n="desktop.selftest.tone"></button>
+                <button type="button" id="selftestDetect" data-i18n="desktop.device.detect"></button>
+                <button type="button" id="selftestRun" data-i18n="desktop.selftest.run"></button>
+                <button type="button" id="selftestClose" data-i18n="desktop.message.close"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 原文弹层 -->
+          <div class="desk-modal" id="rawModal" hidden>
+            <div class="desk-modal-card">
+              <div class="desk-modal-title" id="rawTitle"></div>
+              <pre class="desk-modal-body" id="rawBody"></pre>
+              <div class="desk-modal-actions">
+                <button type="button" id="rawCopy" data-i18n="desktop.message.copy"></button>
+                <button type="button" id="rawClose" data-i18n="desktop.message.close"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 锁屏登录 -->
+          <div class="desk-lock" id="lockScreen" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+            <form class="desk-lock-card" id="lockForm" autocomplete="off">
+              <div class="desk-lock-head">
+                <div class="desk-lock-brand">
+                  <div class="desk-lock-logo">RC</div>
+                  <div class="desk-lock-brand-text">
+                    <div class="desk-lock-name">RadioChat</div>
+                    <div class="desk-lock-clock" id="lockClock">--:--</div>
+                  </div>
+                </div>
+                <h2 id="lockTitle" data-i18n="desktop.lock.title"></h2>
+              </div>
+              <label class="desk-lock-field" id="lockPasswordField">
+                <span data-i18n="desktop.lock.password"></span>
+                <input
+                  id="lockPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  data-i18n-placeholder="desktop.lock.placeholder"
+                />
+              </label>
+              <div class="desk-lock-error" id="lockError" role="alert"></div>
+              <button class="desk-lock-submit" id="lockSubmit" type="submit" data-i18n="desktop.lock.submit"></button>
+              <button class="desk-lock-bio" id="lockBiometric" type="button" hidden></button>
+              <div class="desk-lock-foot">
+                <p class="desk-lock-desc" id="lockDesc" data-i18n="desktop.lock.desc"></p>
+                <div class="desk-lock-meta">
+                  <span class="desk-lock-wait" id="lockWaitHint" hidden data-i18n="desktop.lock.lockedWait"></span>
+                  <span class="desk-lock-pause" data-i18n="desktop.lock.sessionPaused"></span>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- 断开提示条 -->
+          <div class="desk-callout" id="disconnectBar" hidden>
+            <strong data-i18n="desktop.status.disconnected"></strong>
+            <button type="button" id="reconnectBtn" data-i18n="desktop.status.reconnect"></button>
+          </div>
+
+          <!-- 设备授权页 -->
+          <div class="desk-pair" id="pairView" hidden>
+            <form class="desk-lock-card desk-pair-card" id="pairForm" autocomplete="off">
+              <div class="desk-lock-head">
+                <div class="desk-lock-brand">
+                  <div class="desk-lock-logo">RC</div>
+                  <div class="desk-lock-brand-text">
+                    <div class="desk-lock-name">RadioChat</div>
+                    <div class="desk-lock-clock" id="pairClock">--:--</div>
+                  </div>
+                </div>
+                <h2 data-i18n="desktop.auth.title"></h2>
+              </div>
+              <label class="desk-lock-field">
+                <span data-i18n="desktop.auth.computerName"></span>
+                <input
+                  id="authComputerName"
+                  type="text"
+                  maxlength="32"
+                  autocomplete="off"
+                  spellcheck="false"
+                  data-i18n-placeholder="desktop.auth.computerNamePlaceholder"
+                />
+              </label>
+              <div class="desk-auth-methods" id="authMethods" role="tablist" hidden></div>
+              <p class="desk-auth-hint" id="authMethodHint"></p>
+              <label class="desk-lock-field" id="authPasswordField" hidden>
+                <span data-i18n="desktop.auth.passwordLabel"></span>
+                <input
+                  id="authPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  data-i18n-placeholder="desktop.auth.passwordPlaceholder"
+                />
+              </label>
+              <button
+                class="desk-lock-submit"
+                id="authPasswordSubmit"
+                type="button"
+                hidden
+                data-i18n="desktop.auth.passwordSubmit"
+              ></button>
+              <button
+                class="desk-lock-submit"
+                id="authPasskey"
+                type="button"
+                hidden
+                data-i18n="desktop.auth.passkey"
+              ></button>
+              <label class="desk-lock-field" id="authPairField">
+                <span data-i18n="desktop.pair.code"></span>
+                <input
+                  class="desk-pair-input"
+                  id="pairInput"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  data-i18n-attr="aria-label"
+                  data-i18n="desktop.pair.code"
+                />
+              </label>
+              <button class="desk-lock-submit" id="authPairSubmit" type="submit" data-i18n="desktop.auth.pairingSubmit"></button>
+              <div class="desk-lock-error" id="pairError"></div>
+              <div class="desk-lock-foot">
+                <p class="desk-lock-desc" id="authDesc" data-i18n="desktop.auth.desc"></p>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- 手机端预览：提示条 / 假锁屏 / 占线 -->
+        <aside class="desk-phone" id="phonePreview" hidden>
+          <div class="desk-phone-head">
+            <span data-i18n="web.desktop.phone"></span>
+            <button type="button" id="phoneClose" aria-label="关闭">✕</button>
+          </div>
+          <div class="desk-phone-frame">
+            <div class="desk-phone-status"><span id="phoneClock">9:41</span><span>▮▮▮ ▮</span></div>
+            <div class="desk-phone-banner" id="phoneBanner">
+              <b id="phoneBannerText"></b>
+              <span id="phoneBannerAction"></span>
+            </div>
+            <div class="desk-phone-body">
+              <div class="desk-phone-row">QSL 73 DE BI1STF</div>
+              <div class="desk-phone-row" data-me="true">Roger, 59。QTH 深圳南山</div>
+              <div class="desk-phone-row">正在徒步，位置已上报</div>
+            </div>
+            <div class="desk-phone-toast" id="phoneToast" hidden></div>
+            <div class="desk-phone-lock" id="phoneLock" hidden>
+              <div class="desk-lock-time" id="lockTime">9:41</div>
+              <div class="desk-lock-meta">
+                <span><span data-i18n="desktop.lock.battery"></span> <b id="lockBattery">86%</b></span>
+                <span><i class="desk-lock-dot" data-tone="ok"></i><span data-i18n="desktop.lock.radio"></span> <b id="lockRadio" data-tone="ok">已连接</b></span>
+                <span><i class="desk-lock-dot" data-tone="ok"></i><span data-i18n="desktop.lock.pc"></span> <b id="lockConnection" data-tone="ok">已连接</b></span>
+              </div>
+              <div class="desk-lock-unlock" id="lockUnlock" data-i18n="desktop.lock.unlock"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script src="vendor/qrcode-generator.js"></script>
+    <script src="js/map/symbol-names.js"></script>
+    <script src="js/map/symbols.js"></script>
+    <script src="vendor/satellite.min.js"></script>
+    <script src="js/i18n.js?v=20261221f"></script>
+    <script src="js/satellite-ephemeris.js?v=20261219a"></script>
+    <script src="js/mock-native.js?v=20261219b"></script>
+    <script src="js/bridge.js?v=20261220h"></script>
+    <script src="js/aprs-devices.js?v=20261221a"></script>
+    <script src="js/coord.js?v=20261217b"></script>
+    <script src="js/session.js?v=20261212a"></script>
+    <script src="js/desktop.js?v=20261219a"></script>
+    <script src="js/embed-agent.js?v=20261219a"></script>
+  </body>
+</html>

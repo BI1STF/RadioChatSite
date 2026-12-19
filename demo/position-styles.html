@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RadioChat · 位置消息样式候选</title>
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 36px 28px 56px;
+        font-family: var(--rc-font);
+        color: var(--rc-text);
+        background:
+          radial-gradient(900px 600px at 10% -10%, #dce9ff 0, transparent 60%),
+          radial-gradient(700px 500px at 110% 10%, #ede4ff 0, transparent 55%),
+          #eef3fa;
+      }
+      .page-head { max-width: 1180px; margin: 0 auto 26px; }
+      .page-head h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.02em; }
+      .page-head p { margin: 0; color: var(--rc-text-2); font-size: 13px; line-height: 1.7; }
+      .grid {
+        max-width: 1180px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+      }
+      @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+      .option {
+        background: rgba(255,255,255,.78);
+        border: 1px solid rgba(120,145,180,.22);
+        border-radius: 22px;
+        padding: 18px 20px 20px;
+        box-shadow: 0 18px 45px rgba(32,65,120,.10);
+        backdrop-filter: blur(10px);
+      }
+      .option-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+      .option-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 24px; height: 24px; border-radius: 8px;
+        background: var(--rc-accent); color: #fff;
+        font-size: 12px; font-weight: 800;
+      }
+      .option-title { font-size: 15px; font-weight: 700; }
+      .option-desc { margin: 0 0 14px 34px; color: var(--rc-text-2); font-size: 11.5px; line-height: 1.6; }
+
+      .phone {
+        border-radius: 18px;
+        padding: 18px 16px 20px;
+        background: var(--rc-bg);
+        border: 1px solid var(--rc-hairline);
+      }
+      .chat-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+      .chat-row.tx { justify-content: flex-end; }
+      .chat-avatar {
+        width: 32px; height: 32px; border-radius: 50%; flex: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 15px; font-weight: 700;
+        background: linear-gradient(145deg, #8b5cf6, #6d28d9);
+        margin-top: 17px;
+      }
+      .chat-stack { max-width: 82%; }
+      .chat-name {
+        font-size: 10.5px; font-weight: 700; color: var(--rc-text-2);
+        padding: 0 4px 4px; letter-spacing: .03em;
+      }
+      .chat-name span { font-weight: 400; color: var(--rc-text-3); margin-left: 4px; }
+      .bubble {
+        border-radius: 16px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5;
+        background: var(--rc-surface); color: var(--rc-text);
+        box-shadow: 0 4px 16px rgba(25,55,110,.08);
+      }
+      .rx .bubble { border-top-left-radius: 5px; }
+      .tx .bubble {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        color: #fff;
+        border-bottom-right-radius: 5px;
+        box-shadow: 0 8px 20px rgba(37,99,235,.28);
+      }
+      .tx .chat-avatar { display: none; }
+      .chat-side { align-self: flex-end; font-size: 10px; color: var(--rc-text-3); padding-bottom: 2px; }
+      .tx .chat-side { order: -1; margin-right: 4px; }
+
+      /* ===== A 卡片式 ===== */
+      .pos-a { display: flex; align-items: center; gap: 10px; min-width: 176px; }
+      .pos-a-icon {
+        width: 36px; height: 36px; border-radius: 11px; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--rc-accent-soft); color: var(--rc-accent); font-size: 17px;
+      }
+      .tx .pos-a-icon { background: rgba(255,255,255,.18); color: #fff; }
+      .pos-a-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+      .pos-a-coord { font-family: var(--rc-mono); font-size: 11px; color: var(--rc-text-2); letter-spacing: .01em; }
+      .tx .pos-a-coord { color: rgba(255,255,255,.82); }
+
+      /* ===== B 地图钉 ===== */
+      .pos-b { display: flex; align-items: center; gap: 11px; min-width: 186px; }
+      .pos-b-pin {
+        width: 42px; height: 42px; border-radius: 50%; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(145deg, #60a5fa, #2563eb);
+        color: #fff; font-size: 19px;
+        box-shadow: 0 8px 18px rgba(37,99,235,.30);
+      }
+      .tx .pos-b-pin { background: rgba(255,255,255,.20); box-shadow: none; }
+      .pos-b-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+      .pos-b-grid { display: flex; gap: 10px; }
+      .pos-b-cell { font-family: var(--rc-mono); font-size: 10.5px; color: var(--rc-text-2); }
+      .pos-b-cell b { color: var(--rc-text-3); font-weight: 700; margin-right: 4px; }
+      .tx .pos-b-cell { color: rgba(255,255,255,.82); }
+      .tx .pos-b-cell b { color: rgba(255,255,255,.62); }
+
+      /* ===== C 极简双行 ===== */
+      .pos-c { min-width: 170px; }
+      .pos-c-line { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+      .pos-c-icon { color: var(--rc-accent); display: inline-flex; }
+      .tx .pos-c-icon { color: #fff; }
+      .pos-c-coord {
+        margin-top: 3px; padding-left: 21px;
+        font-family: var(--rc-mono); font-size: 11px; color: var(--rc-text-2);
+      }
+      .tx .pos-c-coord { color: rgba(255,255,255,.82); }
+
+      /* ===== D 数据卡 ===== */
+      .pos-d { min-width: 196px; }
+      .pos-d-head { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+      .pos-d-head i { font-style: normal; color: var(--rc-accent); display: inline-flex; }
+      .tx .pos-d-head i { color: #fff; }
+      .pos-d-cells {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 1px; overflow: hidden;
+        border-radius: 9px; background: var(--rc-hairline);
+      }
+      .pos-d-cell { background: var(--rc-surface-2); padding: 6px 9px; }
+      .pos-d-cell span {
+        display: block; font-size: 8.5px; font-weight: 700; letter-spacing: .09em;
+        color: var(--rc-text-3); margin-bottom: 2px;
+      }
+      .pos-d-cell b { font-family: var(--rc-mono); font-size: 11px; font-weight: 600; }
+      .tx .pos-d-cells { background: rgba(255,255,255,.24); }
+      .tx .pos-d-cell { background: rgba(255,255,255,.12); }
+      .tx .pos-d-cell span { color: rgba(255,255,255,.58); }
+
+      /* ===== E 网格底纹 ===== */
+      .pos-e {
+        position: relative;
+        min-width: 204px;
+        padding: 11px 13px;
+        border-radius: 11px;
+        overflow: hidden;
+        background: #f4f8ff;
+        border: 1px solid rgba(37,99,235,.14);
+      }
+      .pos-e::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(37,99,235,.10) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(37,99,235,.10) 1px, transparent 1px);
+        background-size: 15px 15px;
+        mask-image: linear-gradient(120deg, #000 15%, transparent 85%);
+      }
+      .pos-e::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 14% 28%, rgba(37,99,235,.18), transparent 52%);
+      }
+      .pos-e-inner { position: relative; display: flex; align-items: center; gap: 10px; }
+      .pos-e-pin {
+        width: 34px; height: 34px; border-radius: 50%; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 16px;
+        background: linear-gradient(145deg, #60a5fa, #2563eb);
+        box-shadow: 0 6px 14px rgba(37,99,235,.30);
+      }
+      .pos-e-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+      .pos-e-coord { font-family: var(--rc-mono); font-size: 10.5px; color: var(--rc-text-2); }
+      .tx .pos-e {
+        background: rgba(255,255,255,.10);
+        border-color: rgba(255,255,255,.22);
+      }
+      .tx .pos-e::before {
+        background-image:
+          linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px);
+      }
+      .tx .pos-e::after { background: radial-gradient(circle at 14% 28%, rgba(255,255,255,.20), transparent 52%); }
+      .tx .pos-e-pin { background: rgba(255,255,255,.20); box-shadow: none; }
+      .tx .pos-e-coord { color: rgba(255,255,255,.82); }
+
+      /* ===== F 网格卡片 ===== */
+      .pos-f {
+        min-width: 214px;
+        border-radius: 13px;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid rgba(120,145,180,.22);
+        box-shadow: 0 8px 20px rgba(25,55,110,.10);
+      }
+      .pos-f-hero {
+        position: relative;
+        height: 64px;
+        background: #f2f7ff;
+        border-bottom: 1px solid rgba(120,145,180,.14);
+      }
+      .pos-f-hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(37,99,235,.10) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(37,99,235,.10) 1px, transparent 1px);
+        background-size: 16px 16px;
+      }
+      .pos-f-hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 50%, rgba(37,99,235,.16), transparent 45%);
+      }
+      .pos-f-pin {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: 34px; height: 34px; border-radius: 50%; z-index: 1;
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 16px;
+        background: linear-gradient(145deg, #60a5fa, #2563eb);
+        box-shadow: 0 6px 16px rgba(37,99,235,.32);
+      }
+      .pos-f-body { padding: 9px 12px 10px; }
+      .pos-f-label {
+        font-size: 8.5px; font-weight: 800; letter-spacing: .12em;
+        color: var(--rc-text-3); text-transform: uppercase;
+      }
+      .pos-f-name { font-size: 13.5px; font-weight: 700; margin: 2px 0 7px; }
+      .pos-f-bottom {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 10px; padding-top: 7px;
+        border-top: 1px solid rgba(120,145,180,.16);
+      }
+      .pos-f-coord { font-family: var(--rc-mono); font-size: 10px; color: var(--rc-text-2); }
+      .pos-f-tag {
+        flex: none; padding: 1px 5px; border-radius: 4px;
+        font-size: 8px; font-weight: 800; letter-spacing: .08em;
+        color: var(--rc-accent); background: var(--rc-accent-soft);
+      }
+      .tx .pos-f {
+        background: rgba(255,255,255,.13);
+        border-color: rgba(255,255,255,.26);
+        box-shadow: none;
+      }
+      .tx .pos-f-hero { background: rgba(255,255,255,.08); border-bottom-color: rgba(255,255,255,.16); }
+      .tx .pos-f-hero::before {
+        background-image:
+          linear-gradient(rgba(255,255,255,.15) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,.15) 1px, transparent 1px);
+      }
+      .tx .pos-f-hero::after { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.18), transparent 45%); }
+      .tx .pos-f-pin { background: rgba(255,255,255,.20); box-shadow: none; }
+      .tx .pos-f-label { color: rgba(255,255,255,.58); }
+      .tx .pos-f-bottom { border-top-color: rgba(255,255,255,.18); }
+      .tx .pos-f-coord { color: rgba(255,255,255,.82); }
+      .tx .pos-f-tag { color: #fff; background: rgba(255,255,255,.18); }
+    </style>
+  </head>
+  <body>
+    <header class="page-head">
+      <h1>位置消息样式候选</h1>
+      <p>同一组数据：地点名称「深圳南山」+ 经纬度 22.5431, 114.0579。发送方昵称在气泡外，地点名称在气泡内。</p>
+    </header>
+
+    <main class="grid">
+      <!-- A -->
+      <section class="option">
+        <div class="option-head"><span class="option-badge">A</span><span class="option-title">卡片式</span></div>
+        <p class="option-desc">图标独立成块，名称 + 坐标左对齐。最稳，接近常见 IM 的位置卡片。</p>
+        <div class="phone">
+          <div class="chat-row rx">
+            <span class="chat-avatar">杰</span>
+            <div class="chat-stack">
+              <div class="chat-name">阿杰<span>BI1STF</span></div>
+              <div class="bubble">
+                <div class="pos-a">
+                  <div class="pos-a-icon">📍</div>
+                  <div><div class="pos-a-name">深圳南山</div><div class="pos-a-coord">22.5431, 114.0579</div></div>
+                </div>
+              </div>
+            </div>
+            <span class="chat-side">10:24</span>
+          </div>
+          <div class="chat-row tx">
+            <span class="chat-side">10:25</span>
+            <div class="chat-stack"><div class="bubble">
+              <div class="pos-a">
+                <div class="pos-a-icon">📍</div>
+                <div><div class="pos-a-name">深南大道</div><div class="pos-a-coord">22.5402, 114.0625</div></div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- B -->
+      <section class="option">
+        <div class="option-head"><span class="option-badge" style="background:#7c3aed">B</span><span class="option-title">地图钉</span></div>
+        <p class="option-desc">大圆形定位图标 + N/E 分列读数。视觉重心更强，适合强调“位置”本身。</p>
+        <div class="phone">
+          <div class="chat-row rx">
+            <span class="chat-avatar">杰</span>
+            <div class="chat-stack">
+              <div class="chat-name">阿杰<span>BI1STF</span></div>
+              <div class="bubble">
+                <div class="pos-b">
+                  <div class="pos-b-pin">📍</div>
+                  <div><div class="pos-b-name">深圳南山</div>
+                    <div class="pos-b-grid"><span class="pos-b-cell"><b>N</b>22.5431</span><span class="pos-b-cell"><b>E</b>114.0579</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <span class="chat-side">10:24</span>
+          </div>
+          <div class="chat-row tx">
+            <span class="chat-side">10:25</span>
+            <div class="chat-stack"><div class="bubble">
+              <div class="pos-b"><div class="pos-b-pin">📍</div><div><div class="pos-b-name">深南大道</div>
+                <div class="pos-b-grid"><span class="pos-b-cell"><b>N</b>22.5402</span><span class="pos-b-cell"><b>E</b>114.0625</span></div>
+              </div></div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- C -->
+      <section class="option">
+        <div class="option-head"><span class="option-badge" style="background:#0f766e">C</span><span class="option-title">极简双行</span></div>
+        <p class="option-desc">图标与名称同一行，坐标缩进在下方。信息密度最高，最接近现在的对话流。</p>
+        <div class="phone">
+          <div class="chat-row rx">
+            <span class="chat-avatar">杰</span>
+            <div class="chat-stack">
+              <div class="chat-name">阿杰<span>BI1STF</span></div>
+              <div class="bubble">
+                <div class="pos-c">
+                  <div class="pos-c-line"><span class="pos-c-icon">📍</span>深圳南山</div>
+                  <div class="pos-c-coord">22.5431, 114.0579</div>
+                </div>
+              </div>
+            </div>
+            <span class="chat-side">10:24</span>
+          </div>
+          <div class="chat-row tx">
+            <span class="chat-side">10:25</span>
+            <div class="chat-stack"><div class="bubble">
+              <div class="pos-c"><div class="pos-c-line"><span class="pos-c-icon">📍</span>深南大道</div>
+                <div class="pos-c-coord">22.5402, 114.0625</div></div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- D -->
+      <section class="option">
+        <div class="option-head"><span class="option-badge" style="background:#b45309">D</span><span class="option-title">数据卡</span></div>
+        <p class="option-desc">名称置顶，经纬度拆成 LAT / LON 两个单元格。最有“定位数据”感，略偏工具风。</p>
+        <div class="phone">
+          <div class="chat-row rx">
+            <span class="chat-avatar">杰</span>
+            <div class="chat-stack">
+              <div class="chat-name">阿杰<span>BI1STF</span></div>
+              <div class="bubble">
+                <div class="pos-d">
+                  <div class="pos-d-head"><i>📍</i>深圳南山</div>
+                  <div class="pos-d-cells">
+                    <div class="pos-d-cell"><span>LAT</span><b>22.5431</b></div>
+                    <div class="pos-d-cell"><span>LON</span><b>114.0579</b></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <span class="chat-side">10:24</span>
+          </div>
+          <div class="chat-row tx">
+            <span class="chat-side">10:25</span>
+            <div class="chat-stack"><div class="bubble">
+              <div class="pos-d"><div class="pos-d-head"><i>📍</i>深南大道</div>
+                <div class="pos-d-cells"><div class="pos-d-cell"><span>LAT</span><b>22.5402</b></div>
+                <div class="pos-d-cell"><span>LON</span><b>114.0625</b></div></div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- E -->
+      <section class="option">
+        <div class="option-head"><span class="option-badge" style="background:#0369a1">E</span><span class="option-title">网格底纹</span></div>
+        <p class="option-desc">气泡内铺一层淡网格与径向高光，定位图标 + 名称/坐标浮在上面。不用真实地图也有“位置”氛围。</p>
+        <div class="phone">
+          <div class="chat-row rx">
+            <span class="chat-avatar">杰</span>
+            <div class="chat-stack">
+              <div class="chat-name">阿杰<span>BI1STF</span></div>
+              <div class="bubble">
+                <div class="pos-e">
+                  <div class="pos-e-inner">
+                    <div class="pos-e-pin">📍</div>
+                    <div><div class="pos-e-name">深圳南山</div><div class="pos-e-coord">22.5431, 114.0579</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <span class="chat-side">10:24</span>
+          </div>
+          <div class="chat-row tx">
+            <span class="chat-side">10:25</span>
+            <div class="chat-stack"><div class="bubble">
+              <div class="pos-e"><div class="pos-e-inner"><div class="pos-e-pin">📍</div>
+                <div><div class="pos-e-name">深南大道</div><div class="pos-e-coord">22.5402, 114.0625</div></div>
+              </div></div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- F -->
+      <section class="option">
+        <div class="option-head"><span class="option-badge" style="background:#be123c">F</span><span class="option-title">网格卡片</span></div>
+        <p class="option-desc">上半部网格地图占位 + 居中定位钉，下半部信息卡：名称、经纬度与 APRS 标签。结构最完整。</p>
+        <div class="phone">
+          <div class="chat-row rx">
+            <span class="chat-avatar">杰</span>
+            <div class="chat-stack">
+              <div class="chat-name">阿杰<span>BI1STF</span></div>
+              <div class="bubble" style="padding:0;background:transparent;box-shadow:none">
+                <div class="pos-f">
+                  <div class="pos-f-hero"><div class="pos-f-pin">📍</div></div>
+                  <div class="pos-f-body">
+                    <div class="pos-f-label">Shared Location</div>
+                    <div class="pos-f-name">深圳南山</div>
+                    <div class="pos-f-bottom"><span class="pos-f-coord">22.5431, 114.0579</span><span class="pos-f-tag">APRS</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <span class="chat-side">10:24</span>
+          </div>
+          <div class="chat-row tx">
+            <span class="chat-side">10:25</span>
+            <div class="chat-stack"><div class="bubble" style="padding:0">
+              <div class="pos-f">
+                <div class="pos-f-hero"><div class="pos-f-pin">📍</div></div>
+                <div class="pos-f-body">
+                  <div class="pos-f-label">Shared Location</div>
+                  <div class="pos-f-name">深南大道</div>
+                  <div class="pos-f-bottom"><span class="pos-f-coord">22.5402, 114.0625</span><span class="pos-f-tag">APRS</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

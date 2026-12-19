@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RadioChat · RCQR1 闪烁二维码测试页</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #111;
+        color: #eee;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        padding: 24px;
+        box-sizing: border-box;
+      }
+      h1 { font-size: 18px; margin: 0; font-weight: 600; }
+      .hint { color: #aaa; font-size: 13px; text-align: center; max-width: 720px; }
+      .panel {
+        width: min(760px, 100%);
+        display: grid;
+        gap: 10px;
+        background: #1b1b1d;
+        border: 1px solid #333;
+        border-radius: 14px;
+        padding: 16px;
+      }
+      textarea, input {
+        width: 100%;
+        box-sizing: border-box;
+        background: #0f0f10;
+        color: #eee;
+        border: 1px solid #3a3a3d;
+        border-radius: 10px;
+        padding: 10px;
+        font: inherit;
+      }
+      textarea { min-height: 84px; resize: vertical; }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+      .row label { color: #bbb; font-size: 13px; }
+      .row input { width: 90px; }
+      button {
+        border: 1px solid #4a4a4f;
+        background: #2a2a2e;
+        color: #fff;
+        border-radius: 10px;
+        padding: 9px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button.primary { background: #2f7cf6; border-color: #2f7cf6; }
+      .qr-wrap {
+        background: #fff;
+        border-radius: 16px;
+        padding: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 260px;
+        min-height: 260px;
+      }
+      .qr-wrap img { width: min(70vw, 520px); height: auto; image-rendering: pixelated; }
+      .status { font-variant-numeric: tabular-nums; color: #9fd18b; font-size: 14px; }
+      .error { color: #ff7b7b; }
+    </style>
+  </head>
+  <body>
+    <h1>RCQR1 闪烁二维码测试页</h1>
+    <div class="hint">
+      仅用于真机扫码验证，不进发布包。手机对准屏幕，保持 30～60cm；可先调低 fps 或加大 chunk 间隔。
+    </div>
+
+    <div class="panel">
+      <textarea id="text" spellcheck="false"></textarea>
+      <div class="row">
+        <label>fps <input id="fps" type="number" min="1" max="12" value="6" /></label>
+        <label>每帧字节 <input id="chunk" type="number" min="40" max="120" value="120" /></label>
+        <button id="apply" class="primary">重新生成</button>
+        <button id="play">暂停</button>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="qr-wrap"><img id="qr" alt="RCQR1 frame" /></div>
+
+    <script src="vendor/qrcode-generator.js"></script>
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var textInput = document.getElementById("text");
+        var fpsInput = document.getElementById("fps");
+        var chunkInput = document.getElementById("chunk");
+        var status = document.getElementById("status");
+        var qrImage = document.getElementById("qr");
+        var playButton = document.getElementById("play");
+
+        var defaultText = params.get("text") || "扫码测试，RadioChat 第一期协议抽象。Hello, RadioChat! 73。";
+        textInput.value = defaultText;
+        if (params.get("fps")) fpsInput.value = params.get("fps");
+        if (params.get("chunk")) chunkInput.value = params.get("chunk");
+
+        var frames = [];
+        var index = 0;
+        var timer = null;
+        var playing = true;
+
+        function crc32(bytes) {
+          var table = crc32.table;
+          if (!table) {
+            table = crc32.table = [];
+            for (var n = 0; n < 256; n++) {
+              var c = n;
+              for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+              table[n] = c >>> 0;
+            }
+          }
+          var crc = 0xFFFFFFFF;
+          for (var i = 0; i < bytes.length; i++) {
+            crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 0xFF];
+          }
+          return (crc ^ 0xFFFFFFFF) >>> 0;
+        }
+
+        function base64url(bytes) {
+          var binary = "";
+          for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+          return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+        }
+
+        function buildFrames(text, chunkSize) {
+          var bytes = new TextEncoder().encode(text);
+          if (!bytes.length) throw new Error("文本为空");
+          var total = Math.ceil(bytes.length / chunkSize);
+          if (total > 400) throw new Error("帧数超过 400，请缩短文本或增大每帧字节");
+          var crc = crc32(bytes).toString(16).padStart(8, "0");
+          var list = [];
+          for (var i = 0; i < total; i++) {
+            var chunk = bytes.slice(i * chunkSize, (i + 1) * chunkSize);
+            list.push("RCQR1|text|" + (i + 1) + "|" + total + "|" + crc + "|" + base64url(chunk));
+          }
+          return list;
+        }
+
+        function renderFrame() {
+          if (!frames.length) return;
+          var qr = qrcode(0, "M");
+          qr.addData(frames[index]);
+          qr.make();
+          qrImage.src = qr.createDataURL(8, 4);
+          status.textContent = "第 " + (index + 1) + "/" + frames.length + " 帧 · " +
+            new TextEncoder().encode(textInput.value).length + " 字节 · " + fpsInput.value + " fps";
+        }
+
+        function tick() {
+          index = (index + 1) % frames.length;
+          renderFrame();
+        }
+
+        function restartTimer() {
+          clearInterval(timer);
+          timer = null;
+          if (playing) timer = setInterval(tick, 1000 / Math.max(1, Number(fpsInput.value) || 6));
+        }
+
+        function apply() {
+          try {
+            frames = buildFrames(textInput.value, Math.max(40, Math.min(120, Number(chunkInput.value) || 120)));
+            index = 0;
+            status.classList.remove("error");
+            restartTimer();
+            renderFrame();
+          } catch (err) {
+            frames = [];
+            qrImage.removeAttribute("src");
+            status.textContent = err.message;
+            status.classList.add("error");
+          }
+        }
+
+        document.getElementById("apply").addEventListener("click", apply);
+        playButton.addEventListener("click", function () {
+          playing = !playing;
+          playButton.textContent = playing ? "暂停" : "继续";
+          restartTimer();
+        });
+        fpsInput.addEventListener("change", restartTimer);
+        apply();
+      })();
+    </script>
+  </body>
+</html>

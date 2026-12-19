@@ -1,0 +1,276 @@
+/* ============================================================
+ * RadioChat · 共用 Web 页面 Demo
+ * dark-variants.css —— 暗色模式「界面层级」改进方案
+ *
+ * 改进前的基线问题：
+ *   1. 背景 #0a111f 与卡片 #141d2f 明度差约 1.1:1，卡片、分组、导航栏、
+ *      Tab 栏几乎同色，层级只能靠 8% 白的细线区分；
+ *   2. 深色下原本的浅色阴影（--rc-shadow-1）不可见，卡片彻底「贴平」；
+ *   3. --rc-text-3（时间、副标题、Tab 标签）在卡片上约 4.2:1，
+ *      小字号下仍显灰暗；
+ *   4. 发送态气泡内的昵称/时间沿用灰蓝色，落在强调色上几乎读不清。
+ *
+ * 三个方案只覆盖设计令牌与少量组件样式，不改页面结构，可独立启用：
+ *   A 明度阶梯 —— 背景压暗、卡片提亮，加深色专用阴影与内侧高光
+ *   B 描边分层 —— 表面明度差保持克制，用 1px 描边承担层级
+ *   C 色温分层 —— 内容抬亮、外壳下沉为更深的冷色，强调色统一提亮
+ *
+ * 使用方式：给 <html> 同时加 data-theme="dark" 与 data-dark-variant="a|b|c"。
+ * ============================================================ */
+
+/* ============================================================
+ * 方案 A · 明度阶梯
+ * 底 → 卡片 → 卡片内块 三级递进，阴影 + 高光内描边强化「抬起」感
+ * ============================================================ */
+
+[data-theme="dark"][data-dark-variant="a"] {
+  --rc-bg: #05080f;
+  --rc-surface: #172234;
+  --rc-surface-2: #202d43;
+  --rc-surface-3: #2a3a54;
+  --rc-overlay: rgba(1, 4, 10, 0.66);
+  --rc-text: #f2f6fd;
+  --rc-text-2: #a9bad2;
+  --rc-text-3: #8b9db6;
+  --rc-sep: rgba(255, 255, 255, 0.1);
+  --rc-hairline: rgba(255, 255, 255, 0.22);
+  --rc-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --rc-shadow-2: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --rc-shadow-3: 0 24px 60px rgba(0, 0, 0, 0.62);
+}
+
+/* 卡片：1px 外侧阴影线 + 顶部高光，模拟深色下的「受光边缘」 */
+[data-theme="dark"][data-dark-variant="a"] .rc-card {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--rc-shadow-1);
+}
+
+/* 外壳与内容区拉开一档：外壳用 surface，内容底色更深 */
+[data-theme="dark"][data-dark-variant="a"] .rc-navbar,
+[data-theme="dark"][data-dark-variant="a"] .rc-tabbar,
+[data-theme="dark"][data-dark-variant="a"] .chat-toolbar,
+[data-theme="dark"][data-dark-variant="a"] .chat-voicebar {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* 输入框：落在 surface 上，用 surface-2 抬起，避免与卡片同色 */
+[data-theme="dark"][data-dark-variant="a"] .rc-input,
+[data-theme="dark"][data-dark-variant="a"] .rc-select {
+  /* 用 background-color，保留 .rc-select 的下拉箭头 background-image */
+  background-color: var(--rc-surface-2);
+  border-color: var(--rc-hairline);
+}
+
+[data-theme="dark"][data-dark-variant="a"] .rc-btn:not(.rc-btn-primary):not(.rc-btn-danger) {
+  background: var(--rc-surface-2);
+}
+
+/* 气泡：接收气泡加高光边，发送气泡加冷色投影 */
+[data-theme="dark"][data-dark-variant="a"] .bubble-rx {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--rc-shadow-1);
+}
+
+[data-theme="dark"][data-dark-variant="a"] .bubble-tx {
+  box-shadow: 0 3px 12px rgba(20, 70, 180, 0.45);
+}
+
+/* ============================================================
+ * 方案 B · 描边分层
+ * 表面明度差保持克制，用 1px 描边 + 更实的分隔线划分层级，不再依赖阴影
+ * ============================================================ */
+
+[data-theme="dark"][data-dark-variant="b"] {
+  --rc-bg: #0b1120;
+  --rc-surface: #0f1829;
+  --rc-surface-2: #131f34;
+  --rc-surface-3: #182742;
+  --rc-text-2: #b0c1d8;
+  --rc-text-3: #90a3be;
+  --rc-sep: rgba(255, 255, 255, 0.13);
+  --rc-hairline: rgba(255, 255, 255, 0.28);
+  --rc-shadow-1: none;
+  --rc-shadow-2: 0 16px 36px rgba(0, 0, 0, 0.55);
+  --rc-shadow-3: 0 24px 60px rgba(0, 0, 0, 0.62);
+}
+
+[data-theme="dark"][data-dark-variant="b"] .rc-card {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: none;
+}
+
+[data-theme="dark"][data-dark-variant="b"] .rc-row {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 外壳与内容之间用更实的描边分界 */
+[data-theme="dark"][data-dark-variant="b"] .rc-navbar {
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"][data-dark-variant="b"] .rc-tabbar,
+[data-theme="dark"][data-dark-variant="b"] .chat-toolbar,
+[data-theme="dark"][data-dark-variant="b"] .chat-voicebar {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* 当前 Tab 用短横线标记，取代不可见的阴影 */
+[data-theme="dark"][data-dark-variant="b"] .rc-tab.is-active::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 28%;
+  right: 28%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--rc-accent);
+}
+
+/* 表单控件：底色下沉、描边加实，避免和卡片混在一起 */
+[data-theme="dark"][data-dark-variant="b"] .rc-input,
+[data-theme="dark"][data-dark-variant="b"] .rc-select {
+  background-color: #0a1220;
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+[data-theme="dark"][data-dark-variant="b"] .rc-btn:not(.rc-btn-primary):not(.rc-btn-danger) {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* 分段控件选中项靠描边区分，不靠阴影 */
+[data-theme="dark"][data-dark-variant="b"] .rc-segmented button[aria-pressed="true"] {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
+/* 气泡：仅靠描边分层，保持平面感 */
+[data-theme="dark"][data-dark-variant="b"] .bubble-rx {
+  background: #101b2d;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  box-shadow: none;
+}
+
+[data-theme="dark"][data-dark-variant="b"] .bubble-tx {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
+/* ============================================================
+ * 方案 C · 色温分层
+ * 内容区抬亮、外壳下沉，卡片再用冷色渐变与描边形成第三档
+ * ============================================================ */
+
+[data-theme="dark"][data-dark-variant="c"] {
+  --rc-bg: #0a1526;
+  --rc-surface: #16233a;
+  --rc-surface-2: #1d2c47;
+  --rc-surface-3: #253755;
+  --rc-text: #f0f5ff;
+  --rc-text-2: #a9bcd6;
+  --rc-text-3: #8598b4;
+  --rc-sep: rgba(145, 180, 255, 0.14);
+  --rc-hairline: rgba(145, 180, 255, 0.3);
+  --rc-accent: #5b95ff;
+  --rc-accent-strong: #4680ee;
+  --rc-accent-soft: rgba(91, 149, 255, 0.22);
+  --rc-shadow-1: 0 2px 10px rgba(2, 8, 20, 0.55);
+  --rc-shadow-2: 0 10px 28px rgba(2, 8, 20, 0.6);
+  --rc-shadow-3: 0 24px 60px rgba(2, 8, 20, 0.68);
+}
+
+/* 内容区顶部一层极淡冷光，给「底」一点方向感 */
+[data-theme="dark"][data-dark-variant="c"] .rc-content {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(60, 110, 220, 0.1), transparent 62%),
+    var(--rc-bg);
+}
+
+/* 外壳整体下沉：状态栏 / 导航 / Tab 比内容区更暗，让页面主体先跳出来 */
+[data-theme="dark"][data-dark-variant="c"] .rc-statusbar {
+  background: #070d18;
+  border-bottom: 1px solid rgba(120, 160, 255, 0.14);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-navbar {
+  background: linear-gradient(180deg, #0a1424, #070d18);
+  border-bottom-color: rgba(120, 160, 255, 0.18);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-tabbar {
+  background: linear-gradient(0deg, #070d18, #0b1728);
+  border-top-color: rgba(120, 160, 255, 0.18);
+  box-shadow: 0 -12px 26px rgba(0, 0, 0, 0.5);
+}
+
+/* 卡片：冷色渐变 + 冷色描边 + 内侧高光 */
+[data-theme="dark"][data-dark-variant="c"] .rc-card {
+  background: linear-gradient(180deg, #1a2a45, #16233a);
+  border: 1px solid rgba(100, 150, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(160, 200, 255, 0.08), 0 2px 12px rgba(2, 8, 20, 0.5);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-card .rc-row {
+  background: transparent;
+  border-bottom-color: rgba(145, 180, 255, 0.1);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-section-title {
+  color: #9db4d6;
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-input,
+[data-theme="dark"][data-dark-variant="c"] .rc-select {
+  background-color: #0c1727;
+  border-color: rgba(120, 160, 255, 0.28);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-input:focus,
+[data-theme="dark"][data-dark-variant="c"] .rc-select:focus {
+  border-color: var(--rc-accent);
+  box-shadow: 0 0 0 3px rgba(91, 149, 255, 0.2);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .chat-toolbar,
+[data-theme="dark"][data-dark-variant="c"] .chat-voicebar {
+  background: linear-gradient(180deg, #0b1728, #0a1424);
+  border-top-color: rgba(120, 160, 255, 0.18);
+}
+
+/* 当前 Tab：图标下加一层强调色软底 */
+[data-theme="dark"][data-dark-variant="c"] .rc-tab.is-active {
+  color: #8ab4ff;
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-tab.is-active::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 27px;
+  border-radius: 999px;
+  background: var(--rc-accent-soft);
+}
+
+/* 状态灯加一圈光晕，在深底上更容易一眼看到 */
+[data-theme="dark"][data-dark-variant="c"] .rc-dot[data-state="idle"] {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .rc-dot[data-state="tx"],
+[data-theme="dark"][data-dark-variant="c"] .rc-dot[data-state="rx"] {
+  box-shadow: 0 0 0 3px rgba(77, 139, 255, 0.18);
+}
+
+/* 气泡：接收侧冷色渐变，发送侧强调色渐变 */
+[data-theme="dark"][data-dark-variant="c"] .bubble-rx {
+  background: linear-gradient(180deg, #1b2c4a, #16233a);
+  border: 1px solid rgba(100, 150, 255, 0.22);
+}
+
+[data-theme="dark"][data-dark-variant="c"] .bubble-tx {
+  background: linear-gradient(180deg, #5e97ff, #3b78f0);
+  box-shadow: 0 4px 14px rgba(30, 80, 190, 0.4);
+}

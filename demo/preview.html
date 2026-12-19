@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hans" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RadioChat · 暗色模式单页预览</title>
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/shell.css" />
+    <link rel="stylesheet" href="styles/pages.css" />
+    <link rel="stylesheet" href="styles/map.css" />
+    <!-- 暗色层级改进方案：只覆盖令牌与组件样式，不改页面结构 -->
+    <link rel="stylesheet" href="styles/dark-variants.css" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--rc-bg);
+      }
+
+      /* 预览由看板外壳负责圆角裁切，页面本身铺满 */
+      #rcApp.rc-app {
+        height: 100%;
+        border-radius: 0;
+      }
+    </style>
+    <!-- 先按 URL 参数落主题与方案，避免首帧闪回基线配色 -->
+    <script>
+      (function () {
+        var query = new URLSearchParams(location.search);
+        document.documentElement.setAttribute("data-theme", query.get("theme") || "dark");
+        document.documentElement.setAttribute("data-dark-variant", query.get("variant") || "a");
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="rcApp"></div>
+
+    <!-- 依赖顺序与 index.html 保持一致，仅省略演示面板（app.js） -->
+    <script src="js/i18n.js?v=20261212g"></script>
+    <script src="js/mock-native.js?v=20261212a"></script>
+    <script src="js/bridge.js?v=20261212a"></script>
+    <script src="js/views.js?v=20261028x"></script>
+    <script src="js/coord.js?v=20261028x"></script>
+    <script src="js/map/config.js?v=20261028x"></script>
+    <script src="js/map/provider.js?v=20261028x"></script>
+    <script src="js/map/tianditu.js?v=20261028x"></script>
+    <script src="js/map/viewport.js?v=20261028x"></script>
+    <script src="js/map/grid.js?v=20261028x"></script>
+    <script src="js/map/overview.js?v=20261028x"></script>
+    <script src="js/map/mini.js?v=20261028x"></script>
+    <script src="js/nav-wave.js?v=20261028x"></script>
+    <script src="js/shell.js?v=20261028x"></script>
+    <script src="js/pages/chat.js?v=20261028x"></script>
+    <script src="js/pages/map.js?v=20261028x"></script>
+    <script src="js/pages/map-offline-regions.js?v=20261028x"></script>
+    <script src="js/pages/satellite.js?v=20261028x"></script>
+    <script src="js/pages/device.js?v=20261212g"></script>
+    <script src="js/pages/settings.js?v=20261212g"></script>
+    <script src="js/pages/kiss-device-picker.js?v=20261212a"></script>
+    <script src="js/pages/storage.js?v=20261028x"></script>
+    <script src="js/pages/phrases.js?v=20261028x"></script>
+    <script src="js/pages/showcase.js?v=20261028x"></script>
+    <script>
+      /* ============================================================
+       * 单页预览引导（供 dark-hierarchy.html 以 iframe 内嵌）
+       *
+       * 参数：theme / variant / page / platform / lang
+       *   theme    dark（默认）| light
+       *   variant  a | b | c | base（base = 当前暗色基线，与方案 A 相同）
+       *   page     chat | map | satellite | device | settings
+       * ============================================================ */
+      (function () {
+        var query = new URLSearchParams(location.search);
+        var theme = query.get("theme") || "dark";
+        var variant = query.get("variant") || "a";
+        var page = query.get("page") || "chat";
+        var platform = query.get("platform") || "ios";
+        var lang = query.get("lang") || "zh-Hans";
+
+        function applyStatus(cfg) {
+          var connected = typeof cfg.connected === "boolean"
+            ? cfg.connected
+            : cfg.connectionMode !== "off";
+          var listening = typeof cfg.listening === "boolean" ? cfg.listening : connected;
+          RC.shell.updateStation({
+            callsign: cfg.myCallsign + "-" + cfg.ssid,
+            frequency: cfg.frequency,
+            connected: connected,
+            listening: listening,
+            led: listening ? "idle" : "off"
+          });
+        }
+
+        function refreshStatus() {
+          return RC.bridge.call("config.get").then(applyStatus).catch(function () {});
+        }
+
+        function boot() {
+          // 让 mock 原生按 URL 指定的平台握手（影响设备选择器的 ios / android 差异）
+          window.__RC_PLATFORM = platform;
+
+          RC.shell.init(document.getElementById("rcApp"));
+          RC.shell.setPlatform(platform);
+          RC.shell.setTheme(theme);
+          RC.shell.refreshStatus = refreshStatus;
+          if (lang !== RC.i18n.getLanguage()) {
+            RC.i18n.setLanguage(lang, { notifyBridge: false });
+          }
+          RC.i18n.applyStatic();
+
+          RC.bridge.init()
+            .then(function () {
+              RC.shell.navigateHome(page);
+              return refreshStatus();
+            })
+            .catch(function () {});
+        }
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", boot);
+        } else {
+          boot();
+        }
+      })();
+    </script>
+  </body>
+</html>

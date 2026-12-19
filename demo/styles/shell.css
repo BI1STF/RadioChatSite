@@ -1,0 +1,1437 @@
+/* ============================================================
+ * RadioChat · 共用 Web 页面 Demo
+ * shell.css —— 页面骨架（状态栏 / 导航栏 / 内容区 / Tab 栏 / 浮层）
+ *
+ * 骨架抽象对应关系：
+ *   .rc-app            → 原生 Web 容器（WKWebView / WebView）的根节点
+ *   .rc-statusbar      → 模拟系统状态栏（由原生绘制 / Web 仅占位）
+ *   .rc-navbar         → 页面导航栏（标题 / 返回 / 右侧操作，由骨架统一渲染）
+ *   .rc-content        → 页面内容滚动容器（各页面只关心这一层）
+ *   .rc-tabbar         → 主 Tab 栏（骨架统一渲染，页面只声明归属 Tab）
+ *   .rc-overlay        → Sheet / Alert 浮层宿主
+ *   .rc-toasthost      → Toast 宿主
+ *
+ * 本文件前半部分与 shared-web/styles/shell.css 保持一致；
+ * 末尾“演示台外壳”仅 doc/pages-demo 使用，不进发布包。
+ * ============================================================ */
+
+
+/* 应用壳根节点：页面整体永不滚动（原生容器里没有地址栏，整页滚动只会造成
+   「拖动时整页上下晃、内部列表不滚」），滚动一律交给内容容器 */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 应用基础层：生产包由原生容器全屏承载，body 背景跟随 App 主题 */
+body {
+  background: var(--rc-bg);
+  color: var(--rc-text);
+}
+
+/* 原生承载形态下页面是 App 内容而非网页：
+   全局禁用长按文本选择与 callout 菜单（PTT 长按等手势会误触系统选择），
+   输入类控件单独恢复选择能力 */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body input,
+body textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 原生容器（WKWebView / WebView）的挂载点，占满可视区域 */
+body > #rcApp {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+/* 能力标签：应用内“页面总览”与演示面板共用 */
+.demo-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.demo-tag.web {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.demo-tag.native {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+.demo-tag.sheet {
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+}
+
+.demo-tag.phase2 {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--demo-text-2);
+}
+
+/* ---------------------- Web 容器根节点 ---------------------- */
+
+.rc-app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 36px;
+  overflow: hidden;
+  background: var(--rc-bg);
+  color: var(--rc-text);
+  font-family: var(--rc-font);
+  font-size: 15px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+/* 触摸高亮与文本选择（移动端观感） */
+.rc-app button,
+.rc-app input,
+.rc-app select,
+.rc-app label {
+  font-family: inherit;
+}
+
+.rc-app button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------------------- 状态栏 ---------------------- */
+
+.rc-statusbar {
+  height: var(--rc-status-h);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  padding-top: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--rc-text);
+  background: var(--rc-surface);
+  position: relative;
+  z-index: 20;
+}
+
+.rc-statusbar .rc-status-left {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.rc-statusbar .rc-status-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--rc-text-2);
+}
+
+.rc-statusbar svg {
+  display: block;
+}
+
+/* ---------------------- 导航栏 ---------------------- */
+
+.rc-navbar {
+  flex: 0 0 auto;
+  min-height: var(--rc-nav-h);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+  padding: 6px 10px;
+  background: var(--rc-surface);
+  border-bottom: 1px solid var(--rc-sep);
+  position: relative;
+  z-index: 19;
+  overflow: hidden;
+}
+
+/* 会话页顶栏频谱：画布铺满导航栏背景，内容层保持可点击 */
+.rc-nav-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-nav-wave {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rc-nav-wave.is-on {
+  opacity: 1;
+}
+
+/* 波形经过标题时给文字一点底色光晕，保证浅色波形下的可读性 */
+.rc-nav-wave.is-on ~ .rc-nav-content .rc-nav-title,
+.rc-nav-wave.is-on ~ .rc-nav-content .rc-nav-sub,
+.rc-nav-wave.is-on ~ .rc-nav-content .rc-nav-led {
+  text-shadow: 0 0 6px var(--rc-surface), 0 0 2px var(--rc-surface);
+}
+
+.rc-nav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--rc-accent);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 6px 6px;
+  border-radius: var(--rc-radius-sm);
+}
+
+.rc-nav-titlebox {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.rc-nav-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rc-nav-sub {
+  font-size: 11.5px;
+  color: var(--rc-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rc-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rc-iconbtn {
+  border: 0;
+  background: transparent;
+  color: var(--rc-accent);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rc-iconbtn:active,
+.rc-iconbtn.is-active {
+  background: var(--rc-accent-soft);
+}
+
+.rc-iconbtn[disabled] {
+  color: var(--rc-text-3);
+  cursor: default;
+}
+
+/* 导航栏左侧的连接状态灯 */
+.rc-nav-led {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px 4px 7px;
+  border-radius: var(--rc-radius-pill);
+  background: var(--rc-surface-2);
+  min-width: 0;
+  max-width: 34vw;
+}
+.rc-nav-led > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------- 内容区 ---------------------- */
+
+.rc-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  background: var(--rc-bg);
+  -webkit-overflow-scrolling: touch;
+  /* 滚到边界时不把滚动链交给页面根节点（避免整页回弹） */
+  overscroll-behavior: contain;
+}
+
+.rc-content-flush {
+  padding: 0;
+}
+
+/* 需要自行管理滚动的页面（如会话页：消息流滚动 + 底部输入栏固定） */
+.rc-content-fixed {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rc-scrollpad {
+  padding: var(--rc-pad) var(--rc-pad) 24px;
+}
+
+/* 无 Tab 的页面（子页 / 浮层）内容区补足底部安全区 */
+.rc-app.no-tabbar .rc-content {
+  padding-bottom: 12px;
+}
+
+/* ---------------------- 原生 chrome 适配 ---------------------- */
+
+/* 安全区变量由原生注入（iOS 真实状态栏 / 悬浮 Tab 栏）；缺省 0，不影响浏览器与 Android */
+.rc-app[data-native-chrome] .rc-navbar {
+  padding-top: calc(6px + var(--rc-safe-top, 0px));
+}
+
+.rc-app[data-native-chrome] .rc-content {
+  padding-bottom: var(--rc-safe-bottom, 0px);
+}
+
+/* ---------------------- Tab 栏 ---------------------- */
+
+.rc-tabbar {
+  flex: 0 0 auto;
+  height: var(--rc-tab-h);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  background: var(--rc-surface);
+  border-top: 1px solid var(--rc-sep);
+  padding-bottom: 12px;
+  z-index: 19;
+}
+
+.rc-tab {
+  border: 0;
+  background: transparent;
+  color: var(--rc-text-3);
+  font: inherit;
+  font-size: 10.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: calc(var(--rc-tab-h) - 8px);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+}
+
+.rc-tab.is-active {
+  color: var(--rc-accent);
+}
+
+.rc-tab svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.rc-tab .rc-tab-dot {
+  position: absolute;
+  top: 0;
+  right: 24%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rc-orange);
+}
+
+/* ---------------------- 通用列表 / 分组 ---------------------- */
+
+.rc-section {
+  margin: 0 0 12px;
+}
+
+.rc-section-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rc-text-2);
+  padding: 0 4px 8px;
+}
+
+.rc-section-footer {
+  font-size: 11.5px;
+  color: var(--rc-text-2);
+  padding: 7px 4px 0;
+  line-height: 1.6;
+}
+
+.rc-card {
+  background: var(--rc-surface);
+  border-radius: var(--rc-radius-lg);
+  box-shadow: var(--rc-shadow-1);
+  overflow: hidden;
+}
+
+.rc-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rc-sep);
+  background: var(--rc-surface);
+}
+
+.rc-row:last-child {
+  border-bottom: 0;
+}
+
+button.rc-row {
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  font: inherit;
+  font-size: 15px;
+  color: var(--rc-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rc-row-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+  color: var(--rc-text);
+}
+
+.rc-row-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-row-sub {
+  font-size: 12px;
+  color: var(--rc-text-2);
+  margin-top: 2px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 设置行右侧开关/按钮永远与文字列同一行，长说明只在文字列内换行 */
+.rc-row > .rc-switch,
+.rc-row > .rc-row-value,
+.rc-row > .rc-chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.rc-row-value {
+  font-size: 14px;
+  color: var(--rc-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rc-chevron {
+  color: var(--rc-text-3);
+  flex: 0 0 auto;
+}
+
+/* ---------------------- 表单控件 ---------------------- */
+
+.rc-input,
+.rc-select {
+  appearance: none;
+  border: 1px solid var(--rc-hairline);
+  background: var(--rc-surface-2);
+  color: var(--rc-text);
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 14px;
+  border-radius: var(--rc-radius);
+  min-width: 0;
+}
+
+.rc-input:focus,
+.rc-select:focus {
+  outline: none;
+  border-color: var(--rc-accent);
+  background: var(--rc-surface);
+}
+
+.rc-input-inline {
+  width: 120px;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.rc-select {
+  padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--rc-text-2) 50%),
+    linear-gradient(135deg, var(--rc-text-2) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* iOS 聚焦字号 <16px 的输入框会自动放大页面：iOS 下统一提升到 16px，Android 不受影响 */
+.rc-app[data-platform="ios"] .rc-input,
+.rc-app[data-platform="ios"] .rc-select,
+.rc-app[data-platform="ios"] input,
+.rc-app[data-platform="ios"] textarea {
+  font-size: 16px;
+}
+
+.rc-switch {
+  position: relative;
+  width: 48px;
+  height: 29px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 0;
+  background: var(--rc-surface-3);
+  cursor: pointer;
+  padding: 0;
+  transition: background var(--rc-dur);
+}
+
+.rc-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--rc-shadow-1);
+  transition: transform var(--rc-dur) var(--rc-ease);
+}
+
+.rc-switch[aria-checked="true"] {
+  background: var(--rc-green);
+}
+
+.rc-switch[aria-checked="true"]::after {
+  transform: translateX(19px);
+}
+
+/* 滑块 */
+.rc-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+
+.rc-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--rc-surface-3);
+}
+
+.rc-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8.5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--rc-hairline);
+  box-shadow: var(--rc-shadow-1);
+}
+
+.rc-slider::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--rc-surface-3);
+}
+
+.rc-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--rc-hairline);
+}
+
+.rc-slider-box {
+  padding: 10px var(--rc-pad) 12px;
+  background: var(--rc-surface);
+  border-bottom: 1px solid var(--rc-sep);
+}
+
+.rc-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13.5px;
+}
+
+.rc-slider-val {
+  font-family: var(--rc-mono);
+  font-size: 13px;
+  color: var(--rc-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 按钮 */
+.rc-btn {
+  appearance: none;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: var(--rc-radius-pill);
+  border: 1px solid var(--rc-hairline);
+  background: var(--rc-surface);
+  color: var(--rc-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.rc-btn-primary {
+  background: var(--rc-accent);
+  border-color: var(--rc-accent);
+  color: #fff;
+}
+
+.rc-btn-danger {
+  background: transparent;
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--rc-red);
+}
+
+.rc-btn-block {
+  width: 100%;
+}
+
+.rc-btn:active {
+  transform: translateY(1px);
+}
+
+.rc-btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+
+/* 分段控件 */
+.rc-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--rc-radius);
+  background: var(--rc-surface-3);
+}
+
+.rc-segmented button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--rc-text-2);
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 4px;
+  border-radius: calc(var(--rc-radius) - 4px);
+  cursor: pointer;
+}
+
+.rc-segmented button[aria-pressed="true"] {
+  background: var(--rc-surface);
+  color: var(--rc-text);
+  font-weight: 600;
+  box-shadow: var(--rc-shadow-1);
+}
+
+/* 徽标 */
+.rc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.rc-badge-native {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--rc-orange);
+}
+
+.rc-badge-web {
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--rc-green);
+}
+
+.rc-badge-phase2 {
+  background: var(--rc-surface-3);
+  color: var(--rc-text-2);
+}
+
+/* 连接状态灯：绿色常亮=已连接待机 / 绿色闪烁=发射中 / 蓝色闪烁=接收中 / 灰色=未连接 */
+.rc-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rc-text-3);
+  flex: 0 0 auto;
+}
+
+.rc-dot[data-state="idle"] {
+  background: var(--rc-green);
+}
+
+.rc-dot[data-state="tx"] {
+  background: var(--rc-green);
+  animation: rc-blink 0.9s infinite;
+}
+
+.rc-dot[data-state="rx"] {
+  background: var(--rc-blue);
+  animation: rc-blink 0.9s infinite;
+}
+
+.rc-dot[data-state="off"] {
+  background: var(--rc-text-3);
+}
+
+@keyframes rc-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 空状态 */
+.rc-empty {
+  text-align: center;
+  padding: 44px 24px;
+  color: var(--rc-text-2);
+}
+
+.rc-empty-icon {
+  color: var(--rc-text-3);
+  margin-bottom: 10px;
+}
+
+.rc-empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rc-text);
+  margin-bottom: 5px;
+}
+
+.rc-empty-desc {
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+/* ---------------------- 浮层：Sheet / Alert / Toast / 上下文菜单 ---------------------- */
+
+.rc-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.rc-overlay > * {
+  pointer-events: auto;
+}
+
+.rc-backdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--rc-overlay);
+  opacity: 0;
+  transition: opacity var(--rc-dur);
+}
+
+.rc-backdrop.is-open {
+  opacity: 1;
+}
+
+/* Sheet（半屏，对应 iOS .sheet / Android ModalBottomSheet） */
+.rc-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* 原生悬浮 Tab 栏覆盖在 WebView 之上，Sheet 底部按钮必须整体上移到 Tab 栏之上 */
+  padding-bottom: var(--rc-safe-bottom, 0px);
+  max-height: 88%;
+  background: var(--rc-bg);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.22);
+  transform: translateY(102%);
+  transition: transform var(--rc-dur) var(--rc-ease);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rc-sheet.is-open {
+  transform: translateY(0);
+}
+
+.rc-sheet-grabber {
+  width: 38px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--rc-text-3);
+  opacity: 0.5;
+  margin: 8px auto 2px;
+  flex: 0 0 auto;
+}
+
+.rc-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Sheet 统一头部（骨架提供，页面无需重复实现） */
+.rc-sheet-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px var(--rc-pad) 10px;
+  border-bottom: 1px solid var(--rc-sep);
+}
+
+.rc-sheet-title {
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+/* Alert（居中弹窗，对应 UIAlertController / AlertDialog） */
+.rc-alert {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%) scale(0.92);
+  width: 78%;
+  max-width: 300px;
+  background: var(--rc-surface);
+  border-radius: var(--rc-radius-lg);
+  box-shadow: var(--rc-shadow-3);
+  padding: 18px 18px 12px;
+  opacity: 0;
+  transition: opacity var(--rc-dur), transform var(--rc-dur) var(--rc-ease);
+  text-align: center;
+}
+
+.rc-alert.is-open {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.rc-alert-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+
+.rc-alert-msg {
+  font-size: 13px;
+  color: var(--rc-text-2);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.rc-alert-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.rc-alert-actions .rc-btn {
+  flex: 1;
+  padding: 9px 8px;
+  font-size: 14px;
+}
+
+/* Toast */
+.rc-toasthost {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--rc-tab-h) + 22px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.rc-toast {
+  background: rgba(20, 26, 40, 0.9);
+  color: #fff;
+  font-size: 13px;
+  padding: 9px 15px;
+  border-radius: var(--rc-radius-pill);
+  box-shadow: var(--rc-shadow-2);
+  animation: rc-toast-in 0.24s var(--rc-ease);
+  max-width: 78%;
+  text-align: center;
+}
+
+@keyframes rc-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 长按上下文菜单 */
+.rc-menu {
+  position: absolute;
+  min-width: 150px;
+  background: var(--rc-surface);
+  border-radius: var(--rc-radius);
+  box-shadow: var(--rc-shadow-3);
+  overflow: hidden;
+  transform: scale(0.94);
+  opacity: 0;
+  transition: opacity 0.16s, transform 0.16s var(--rc-ease);
+  z-index: 46;
+}
+
+.rc-menu.is-open {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.rc-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--rc-text);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 11px 14px;
+  text-align: left;
+  cursor: pointer;
+  border-bottom: 1px solid var(--rc-sep);
+}
+
+.rc-menu button:last-child {
+  border-bottom: 0;
+}
+
+.rc-menu button.is-danger {
+  color: var(--rc-red);
+}
+
+/* ---------------------- 提示条（原生能力边界说明） ---------------------- */
+
+.rc-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  /* 独立提示块与卡片同圆角；卡片内提示统一内缩 12px */
+  border-radius: var(--rc-radius-lg);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: var(--rc-text-2);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.rc-card > .rc-note {
+  margin: 12px;
+  border-radius: var(--rc-radius);
+}
+
+.rc-note.is-info {
+  background: var(--rc-accent-soft);
+  border-color: rgba(37, 99, 235, 0.28);
+}
+
+.rc-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+/* ---------------------- 骨架可视化（总览页用） ---------------------- */
+
+.rc-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px dashed var(--rc-hairline);
+  border-radius: var(--rc-radius);
+  padding: 8px;
+  background: var(--rc-surface-2);
+}
+
+.rc-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--rc-radius-sm);
+  background: var(--rc-surface);
+  font-size: 12.5px;
+}
+
+.rc-skeleton-row .rc-skeleton-name {
+  font-family: var(--rc-mono);
+  font-size: 11.5px;
+  color: var(--rc-accent);
+}
+
+.rc-skeleton-row .rc-skeleton-desc {
+  color: var(--rc-text-2);
+  font-size: 11.5px;
+  margin-left: auto;
+}
+
+.rc-cap-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.rc-cap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--rc-mono);
+  font-size: 11px;
+  padding: 7px 9px;
+  border-radius: var(--rc-radius-sm);
+  background: var(--rc-surface);
+  border: 1px solid var(--rc-sep);
+  overflow: hidden;
+}
+
+.rc-cap span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rc-cap i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rc-green);
+  flex: 0 0 auto;
+}
+
+/* ---------------------- 深色模式层级强化（方案 A · 明度阶梯） ---------------------- */
+
+/* 卡片：外侧描边 + 顶部高光，配合深色专用阴影，从内容底上「浮」起来 */
+[data-theme="dark"] .rc-card {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--rc-shadow-1);
+}
+
+/* 外壳与内容区之间用更实的细线分界 */
+[data-theme="dark"] .rc-navbar {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .rc-tabbar {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+/* 次级按钮：比卡片再抬一档，避免与卡片底色重合 */
+[data-theme="dark"] .rc-btn:not(.rc-btn-primary):not(.rc-btn-danger) {
+  background: var(--rc-surface-2);
+}
+
+/* ============================================================
+ * 演示台外壳（仅 doc/pages-demo 使用，不进发布包）
+ * ============================================================ */
+
+.demo-root {
+  display: flex;
+  height: 100%;
+  min-height: 100vh;
+}
+
+.demo-panel {
+  width: 400px;
+  flex: 0 0 400px;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 22px 20px 40px;
+  background: linear-gradient(180deg, var(--demo-bg-2), var(--demo-bg));
+  border-right: 1px solid var(--demo-line);
+}
+
+.demo-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 28px;
+  background:
+    radial-gradient(900px 500px at 20% 10%, rgba(37, 99, 235, 0.16), transparent 70%),
+    radial-gradient(700px 500px at 85% 90%, rgba(139, 92, 246, 0.12), transparent 70%),
+    var(--demo-bg);
+  overflow: auto;
+}
+
+/* ---------------------- 说明面板内容 ---------------------- */
+
+.demo-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 4px;
+  letter-spacing: 0.2px;
+}
+
+.demo-sub {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--demo-text-2);
+  margin: 0 0 18px;
+}
+
+.demo-sub code {
+  font-family: var(--rc-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cfe0ff;
+}
+
+/* 指向暗色层级对比看板的入口 */
+.demo-link {
+  display: inline-block;
+  margin: -6px 0 20px;
+  font-size: 12.5px;
+  color: #8fb9ff;
+  text-decoration: none;
+}
+
+.demo-link:hover {
+  text-decoration: underline;
+}
+
+.demo-block {
+  margin-bottom: 20px;
+}
+
+.demo-block-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--demo-text-3);
+  margin: 0 0 10px;
+}
+
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demo-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--demo-line);
+}
+
+.demo-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--demo-text-2);
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background var(--rc-dur), color var(--rc-dur);
+}
+
+.demo-seg button[aria-pressed="true"] {
+  background: var(--rc-accent);
+  color: #fff;
+}
+
+/* 页面清单 */
+.demo-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 演示面板内的动作按钮（区别于 App 内部的 .rc-btn） */
+.demo-btn {
+  appearance: none;
+  border: 1px solid var(--demo-line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background var(--rc-dur);
+}
+
+.demo-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.demo-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color var(--rc-dur), background var(--rc-dur);
+}
+
+.demo-page:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.demo-page.is-active {
+  border-color: var(--rc-accent);
+  background: rgba(37, 99, 235, 0.18);
+}
+
+.demo-page .demo-page-id {
+  font-family: var(--rc-mono);
+  font-size: 11px;
+  color: var(--demo-text-3);
+  margin-left: auto;
+}
+
+.demo-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.demo-tag.web {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.demo-tag.native {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+.demo-tag.sheet {
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+}
+
+.demo-tag.phase2 {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--demo-text-2);
+}
+
+/* Bridge 调用日志 */
+.demo-log {
+  font-family: var(--rc-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid var(--demo-line);
+  padding: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.demo-log-row {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.demo-log-row b {
+  font-weight: 600;
+}
+
+.demo-log-row .ok {
+  color: #6ee7b7;
+}
+
+.demo-log-row .err {
+  color: #fca5a5;
+}
+
+.demo-log-row .evt {
+  color: #93c5fd;
+}
+
+.demo-log-empty {
+  color: var(--demo-text-3);
+}
+
+/* ---------------------- 真机外壳 ---------------------- */
+
+.device-frame {
+  position: relative;
+  width: 390px;
+  height: 844px;
+  border-radius: 46px;
+  padding: 11px;
+  background: linear-gradient(160deg, #2b3446, #10192b);
+  box-shadow: var(--rc-shadow-3), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  flex: 0 0 auto;
+  transition: width var(--rc-dur), height var(--rc-dur), border-radius var(--rc-dur);
+}
+
+[data-platform="android"] .device-frame,
+.device-frame[data-platform="android"] {
+  width: 412px;
+  height: 892px;
+  border-radius: 34px;
+  padding: 9px;
+}
+
+.device-notch {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 112px;
+  height: 30px;
+  border-radius: 999px;
+  background: #080d17;
+  z-index: 30;
+  transition: all var(--rc-dur);
+}
+
+.device-frame[data-platform="android"] .device-notch {
+  width: 13px;
+  height: 13px;
+  top: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.device-home {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 134px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+  z-index: 30;
+}
+
+.device-frame[data-platform="android"] .device-home {
+  width: 92px;
+}
+
+/* ---------------------- Web 容器根节点 ---------------------- */
+
+/* 演示台允许选择日志与说明文字；App 区域仍保持移动端不可选中 */
+body {
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.rc-app {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 设备外壳内的圆角按平台微调 */
+.device-frame[data-platform="android"] .rc-app {
+  border-radius: 26px;
+}
