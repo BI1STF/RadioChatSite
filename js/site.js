@@ -228,8 +228,11 @@
     var closeBtn = byId("demoCloseBtn");
     var reopenBtn = byId("demoReopenBtn");
     if (!panel) return;
-    panel.hidden = consoleClosed || !demoInView;
-    panel.classList.toggle("is-minimized", consoleMinimized && !consoleClosed && demoInView);
+    var panelVisible = !consoleClosed && demoInView;
+    panel.classList.toggle("is-visible", panelVisible);
+    panel.setAttribute("aria-hidden", String(!panelVisible));
+    if ("inert" in panel) panel.inert = !panelVisible;
+    panel.classList.toggle("is-minimized", consoleMinimized && panelVisible);
     if (minBtn) {
       var minLabel = I18N.t(consoleMinimized ? "demo.console.max" : "demo.console.min");
       minBtn.setAttribute("aria-label", minLabel);
@@ -241,7 +244,12 @@
       closeBtn.setAttribute("aria-label", closeLabel);
       closeBtn.setAttribute("title", closeLabel);
     }
-    if (reopenBtn) reopenBtn.hidden = !consoleClosed || !demoInView;
+    if (reopenBtn) {
+      var reopenVisible = consoleClosed && demoInView;
+      reopenBtn.classList.toggle("is-visible", reopenVisible);
+      reopenBtn.setAttribute("aria-hidden", String(!reopenVisible));
+      if ("inert" in reopenBtn) reopenBtn.inert = !reopenVisible;
+    }
   }
 
   /** 事件流仅在移动端 / 桌面端两个演示页进入视口时显示，其余位置隐藏 */
