@@ -17,7 +17,7 @@
     { action: "tab", payload: { page: "chat" }, key: "events.mobile.open_chat" },
     {
       action: "inbound",
-      payload: { text: "QRZ? 这里是 BI1STF，信号 59，73！", callsign: "BI1STF" },
+      payload: { text: "QRZ? 这里是 BI1STF，信号 59，73！", textEn: "QRZ? This is BI1STF, signal 59, 73!", callsign: "BI1STF" },
       key: "events.mobile.inbound"
     },
     { action: "send", payload: { text: "73 DE BI1STF · RadioChat" }, key: "events.mobile.send" },
@@ -26,7 +26,7 @@
     { action: "tab", payload: { page: "satellite" }, key: "events.mobile.satellite" },
     {
       action: "inbound",
-      payload: { text: "QSL 73，位置已收到，期待下次通联", callsign: "BI1STF-9" },
+      payload: { text: "QSL 73，位置已收到，期待下次通联", textEn: "QSL 73, position received — hope to catch you again", callsign: "BI1STF-9" },
       key: "events.mobile.inbound"
     },
     { action: "tab", payload: { page: "contacts" }, key: "events.mobile.contacts" },
@@ -39,7 +39,7 @@
     { action: "view", payload: { view: "chat" }, key: "events.desktop.open_chat" },
     {
       action: "inbound",
-      payload: { text: "桌面端收到：QTH 朝阳大悦城，信号 59", callsign: "BI1STF" },
+      payload: { text: "桌面端收到：QTH 朝阳大悦城，信号 59", textEn: "Received on desktop: QTH Chaoyang Joy City, signal 59", callsign: "BI1STF" },
       key: "events.desktop.inbound"
     },
     { action: "send", payload: { text: "QSL 73 · BI1STF@outlook.com" }, key: "events.desktop.send" },
@@ -108,6 +108,16 @@
     if (ready.mobile && ready.desktop) startLoop();
   }
 
+  function localizedPayload(step) {
+    var payload = {};
+    var source = (step && step.payload) || {};
+    Object.keys(source).forEach(function (key) {
+      if (key !== "textEn") payload[key] = source[key];
+    });
+    if (language === "en" && source.textEn) payload.text = source.textEn;
+    return payload;
+  }
+
   function sendAction(target, step) {
     actionCounter += 1;
     var id = "evt-" + actionCounter;
@@ -115,7 +125,7 @@
       type: "action",
       id: id,
       action: step.action,
-      payload: step.payload || {}
+      payload: localizedPayload(step)
     });
     log({
       source: target,

@@ -110,6 +110,10 @@
     if (RC.i18n.getLanguage() !== normalized) {
       RC.i18n.setLanguage(normalized, { notifyBridge: false });
     }
+    // 演示页的原生语言配置也要同步，避免启动握手后又被旧配置改回中文
+    if (RC.mockNative && typeof RC.mockNative.setLanguage === "function") {
+      RC.mockNative.setLanguage(normalized);
+    }
     return true;
   }
 

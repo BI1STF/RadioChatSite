@@ -103,6 +103,127 @@
     voicePortUID: "builtin:0"
   };
 
+  // 官网通过 ?lang= 传入当前界面语言；演示数据据此初始化对应语言
+  (function () {
+    try {
+      var lang = new URLSearchParams(global.location.search || "").get("lang");
+      if (lang === "en" || lang === "zh-Hans") config.language = lang;
+    } catch (err) { /* 忽略 */ }
+  })();
+
+  // 演示夹具文案的中英映射：仅用于官网 / 演示页模拟数据，不进入真机界面
+  var FIXTURE_EN_EXACT = {
+    "QRZ? 这里是 BI1STF，信号 59": "QRZ? This is BI1STF, signal 59",
+    "Roger, 59。QTH 朝阳大悦城，73": "Roger, 59. QTH Chaoyang Joy City, 73",
+    "73 结束，期待下次通联": "73, hope to catch you next time",
+    "正在徒步，位置已上报": "Hiking, position reported",
+    "APRS 文本：TEST DE BI1STF": "APRS text: TEST DE BI1STF",
+    "私聊测试：收到请回 73": "Direct test: reply 73 if received",
+    "定向测试：等待确认": "Directed test: awaiting ack",
+    "手台收到，QSL": "Handheld received, QSL",
+    "车载台测试，73": "Mobile test, 73",
+    "另一台设备收到，73": "Other device received, 73",
+    "位置 39.9220, 116.5100 · 本台信标": "Position 39.9220, 116.5100 · This station beacon",
+    "位置 39.9227, 116.5118 · QTH 朝阳大悦城": "Position 39.9227, 116.5118 · QTH Chaoyang Joy City",
+    "位置 39.9227, 116.5118 · Mic-E 位置": "Position 39.9227, 116.5118 · Mic-E position",
+    "位置 39.9410, 116.5060 · Hiking": "Position 39.9410, 116.5060 · Hiking",
+    "中继转发 → BI1STF-7*,WIDE2-1 · 位置 39.9410, 116.5060 · Hiking": "Relayed → BI1STF-7*,WIDE2-1 · Position 39.9410, 116.5060 · Hiking",
+    "状态：中继台链路正常": "Status: repeater link OK",
+    "控制：RC1 R 反馈": "Control: RC1 R reaction",
+    "名片：阿杰（BI1STF）": "Card: Ajie (BI1STF)",
+    "在线位置 39.9580, 116.4720 · Hiking": "Online position 39.9580, 116.4720 · Hiking",
+    "RC 分片 1/3": "RC fragment 1/3",
+    "未识别的 APRS 包": "Unrecognized APRS packet",
+    "QTH 朝阳大悦城": "QTH Chaoyang Joy City",
+    "Handheld 手台": "Handheld",
+    "Mobile 车载台": "Mobile",
+    "我的另一台设备": "My other device",
+    "Mobile 东四环": "Mobile East 4th Ring Rd",
+    "Hiking 朝阳公园": "Hiking Chaoyang Park",
+    "Digipeater 青年路": "Digipeater Qingnian Rd",
+    "Mobile 青年路": "Mobile Qingnian Rd",
+    "Home QTH 望京": "Home QTH Wangjing",
+    "Digipeater 通州": "Digipeater Tongzhou",
+    "请求支援，已到达集合点": "Request support, arrived at rally point",
+    "已收到，正在前往": "Received, on my way",
+    "信号 59，保持守听": "Signal 59, standing by",
+    "已到达口岸，准备过关": "Arrived at checkpoint, clearing customs",
+    "山顶视野良好，位置已更新": "Clear view from summit, position updated",
+    "新台站加入，守听中": "New station joined, standing by",
+    "应答：信号 59，QTH 已在 APRS 上报": "Reply: signal 59, QTH reported on APRS",
+    "私聊：收到请回 73": "Direct: reply 73 if received",
+    "数字中继，无需多普勒校正": "Digital repeater, no Doppler correction needed",
+    "1.2k AFSK APRS 中继": "1.2k AFSK APRS repeater",
+    "145.825 MHz 9k6 FSK APRS 中继": "145.825 MHz 9k6 FSK APRS repeater",
+    "70cm 9k6 GFSK/G3RUH 分包中继": "70cm 9k6 GFSK/G3RUH packet repeater",
+    "UHF 下行需 5 频道引导": "UHF downlink requires 5-channel guidance",
+    "暂无星历，无法预报": "No ephemeris — pass unavailable",
+    "频率待核对": "Frequency TBC",
+    "线性转发器": "Linear transponder",
+    "USB-C 音频适配器": "USB-C audio adapter",
+    "TH-D75 蓝牙音频": "TH-D75 Bluetooth audio",
+    "内置麦克风": "Built-in microphone",
+    "内置扬声器": "Built-in speaker",
+    "阿杰": "Ajie",
+    "小周": "Xiao Zhou",
+    "中继台": "Repeater",
+    "手台": "Handheld",
+    "车载台": "Mobile",
+    "中继台链路正常": "Repeater link OK",
+    "链路正常": "Link OK",
+    "这是演示页模拟的 RCQR1 闪烁二维码内容，用于验证协议标签、帧数与结果页。": "Simulated RCQR1 flashing QR content for verifying protocol tags, frame count and result page.",
+    "这是演示页模拟扫码得到的普通文本。": "Simulated plain text from the demo scanner.",
+    "北京朝阳 · 12–16 级": "Beijing Chaoyang · z12–16"
+  };
+  var FIXTURE_EN_FRAGMENTS = {
+    "中继转发 → ": "Relayed → ",
+    "状态：": "Status: ",
+    "控制：": "Control: ",
+    "名片：": "Card: ",
+    "在线位置 ": "Online position ",
+    "RC 分片 ": "RC fragment ",
+    "位置 ": "Position ",
+    "朝阳大悦城": "Chaoyang Joy City",
+    "朝阳北路": "Chaoyang North Rd",
+    "东四环": "East 4th Ring Rd",
+    "朝阳公园": "Chaoyang Park",
+    "青年路": "Qingnian Rd",
+    "通州": "Tongzhou",
+    "望京": "Wangjing",
+    "深圳南山": "Nanshan, Shenzhen",
+    "北京朝阳": "Beijing Chaoyang",
+    "本台信标": "This station beacon",
+    "Mic-E 位置": "Mic-E position"
+  };
+
+  function translateFixtureText(value) {
+    if (config.language !== "en" || typeof value !== "string") return value;
+    if (Object.prototype.hasOwnProperty.call(FIXTURE_EN_EXACT, value)) {
+      return FIXTURE_EN_EXACT[value];
+    }
+    var out = value;
+    Object.keys(FIXTURE_EN_FRAGMENTS).sort(function (a, b) {
+      return b.length - a.length;
+    }).forEach(function (zh) {
+      out = out.split(zh).join(FIXTURE_EN_FRAGMENTS[zh]);
+    });
+    return out;
+  }
+
+  function translateFixtureDeep(value) {
+    if (typeof value === "string") return translateFixtureText(value);
+    if (Array.isArray(value)) {
+      for (var i = 0; i < value.length; i += 1) value[i] = translateFixtureDeep(value[i]);
+      return value;
+    }
+    if (value && typeof value === "object") {
+      Object.keys(value).forEach(function (key) {
+        value[key] = translateFixtureDeep(value[key]);
+      });
+    }
+    return value;
+  }
+
   // 权限中心演示状态：真机由系统权限与原生授权回调提供，
   // 这里用内存状态模拟「未询问 → 拒绝 → 去设置开启」的完整交互。
   var permissionStates = {
@@ -2605,7 +2726,7 @@
       ];
       var pick = inbound[Math.floor(Math.random() * inbound.length)];
       touchContact(pick[0]);
-      var message = msg("rx", pick[1], pick[0], "sent", new Date());
+      var message = msg("rx", translateFixtureText(pick[1]), pick[0], "sent", new Date());
       messages.push(message);
       push("chat.onMessage", { message: message });
     }, 12000);
@@ -4675,6 +4796,17 @@
     }, delay);
   }
 
+  function localizeDemoFixtures() {
+    if (config.language !== "en") return;
+    config.myNickname = translateFixtureText(config.myNickname);
+    [messages, signalRecords, contacts, stations, phrases, deviceInputs, deviceOutputs, satellites, cwMessages]
+      .forEach(function (list) {
+        if (!Array.isArray(list)) return;
+        list.forEach(function (item) { translateFixtureDeep(item); });
+      });
+  }
+  localizeDemoFixtures();
+
   RC.mockNative = {
     desktopLock: desktopLockMock,
     desktopDevice: desktopDeviceMock,
@@ -4682,6 +4814,9 @@
       callbackResolve = resolveFn;
       callbackEvent = eventFn;
       startInboundTicker();
+    },
+    setLanguage: function (lang) {
+      if (lang === "en" || lang === "zh-Hans") config.language = lang;
     },
     transport: transport,
     snapshot: function () {
@@ -4741,13 +4876,13 @@
         from: pick.from,
         to: pick.to,
         path: pick.path,
-        summary: pick.summary,
-        raw: pick.raw,
+        summary: translateFixtureText(pick.summary),
+        raw: translateFixtureText(pick.raw),
         relayed: !!pick.relayed
       });
     },
     simulateInboundMessage: function () {
-      var message = msg("rx", "应答：信号 59，QTH 已在 APRS 上报", "BI1STF", "sent", new Date(), "text", "ALL", "radiochat");
+      var message = msg("rx", translateFixtureText("应答：信号 59，QTH 已在 APRS 上报"), "BI1STF", "sent", new Date(), "text", "ALL", "radiochat");
       messages.push(message);
       return message;
     },
@@ -4772,7 +4907,7 @@
     simulateDirectMessage: function () {
       var message = msg(
         "rx",
-        "私聊：收到请回 73",
+        translateFixtureText("私聊：收到请回 73"),
         "BI1STF",
         "acked",
         new Date(),
@@ -4849,7 +4984,7 @@
     },
 
     mapCacheSnapshot: function () {
-      return { tiles: demoCounts.mapTiles, region: "北京朝阳 · 12–16 级" };
+      return { tiles: demoCounts.mapTiles, region: translateFixtureText("北京朝阳 · 12–16 级") };
     },
     clearMapCache: function () {
       var cleared = demoCounts.mapTiles;

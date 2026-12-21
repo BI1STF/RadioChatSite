@@ -125,6 +125,7 @@
       syncLanguageUI();
       syncThemeUI();
       if (DEMO) DEMO.setLanguage(lang);
+      syncDemoFrameUrls(lang);
       renderLog();
       updateDemoStatus();
       updateConsoleControls();
@@ -268,10 +269,27 @@
     updateConsoleControls();
   }
 
+  /** 同步演示 iframe 地址中的语言与主题参数；语言切换时重载以重置演示数据语言 */
+  function syncDemoFrameUrls(lang) {
+    var nextLang = lang === "en" ? "en" : "zh-Hans";
+    var nextTheme = currentTheme === "dark" ? "dark" : "light";
+    ["mobileDemoFrame", "desktopDemoFrame"].forEach(function (id) {
+      var frame = byId(id);
+      if (!frame) return;
+      var src = frame.getAttribute("src") || "";
+      var next = src
+        .replace(/([?&])lang=[^&]*/, "$1lang=" + nextLang)
+        .replace(/([?&])theme=[^&]*/, "$1theme=" + nextTheme);
+      if (next && next !== src) frame.setAttribute("src", next);
+    });
+  }
+
   function initDemo() {
     var mobileFrame = byId("mobileDemoFrame");
     var desktopFrame = byId("desktopDemoFrame");
     if (!DEMO || !mobileFrame || !desktopFrame) return;
+    // 让 iframe 的初始 lang/theme 参数与官网当前状态一致，避免启动瞬间按旧参数渲染
+    syncDemoFrameUrls(I18N.getLanguage());
     DEMO.init({
       mobileFrame: mobileFrame,
       desktopFrame: desktopFrame,

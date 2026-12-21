@@ -257,7 +257,8 @@
     skin = next;
     el.demo.dataset.skin = next;
     var isInstrument = next === "instrument";
-    el.skinToggle.textContent = isInstrument ? "仪" : "纸";
+    var skinLabel = t(isInstrument ? "web.desktop.skin.instrument" : "web.desktop.skin.paper");
+    el.skinToggle.textContent = skinLabel.charAt(0);
     el.skinToggle.setAttribute(
       "aria-label",
       t(isInstrument ? "web.desktop.skin.toPaper" : "web.desktop.skin.toInstrument")
@@ -276,6 +277,14 @@
 
   // ---------------- 连接状态 ----------------
 
+  function linkStatusText(next) {
+    return next === "connected" ? t("desktop.status.connected")
+      : next === "connecting" ? t("desktop.status.connecting")
+        : next === "locked" ? t("desktop.lock.title")
+          : next === "disconnected" ? t("desktop.status.disconnected")
+            : t("web.desktop.state.unpaired");
+  }
+
   function setState(next) {
     state = next;
     el.app.dataset.state = next;
@@ -284,12 +293,7 @@
 
     var tone = next === "connected" ? "ok" : (next === "connecting" || next === "locked") ? "warn" : "off";
     el.linkDot.dataset.tone = tone;
-    el.linkText.textContent =
-      next === "connected" ? t("desktop.status.connected")
-        : next === "connecting" ? t("desktop.status.connecting")
-          : next === "locked" ? t("desktop.lock.title")
-            : next === "disconnected" ? t("desktop.status.disconnected")
-              : t("web.desktop.state.unpaired");
+    el.linkText.textContent = linkStatusText(next);
 
     applyEnabled();
     if (next === "connected") {
@@ -1265,6 +1269,11 @@
     }
     var stats = mock.tileStats();
     el.tileStats.textContent = t("desktop.map.tiles", { hit: stats.hits, fresh: stats.misses });
+  }
+
+  function updateMapCount() {
+    if (!el.mapCount) return;
+    el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + (trackState ? " · " + trackState.callsign : "");
   }
 
   function zoomText() {
@@ -2480,10 +2489,10 @@
         var live = node("span", "desk-tag", t("desktop.satellite.inPass"));
         live.dataset.tone = "live";
         tags.appendChild(live);
-        tags.appendChild(document.createTextNode("  仰角 " + Math.round(sat.elevation || 0) + "°"));
+        tags.appendChild(document.createTextNode("  " + t("desktop.satellite.elevation") + " " + Math.round(sat.elevation || 0) + "°"));
       } else if (sat.aos) {
         tags.appendChild(node("span", "desk-tag", t("desktop.satellite.nextPass")));
-        tags.appendChild(document.createTextNode("  " + formatTime(sat.aos) + " · 最大 " + Math.round(sat.maxElev || 0) + "°"));
+        tags.appendChild(document.createTextNode("  " + formatTime(sat.aos) + " · " + t("satellite.max_elev") + " " + Math.round(sat.maxElev || 0) + "°"));
       } else {
         tags.appendChild(node("span", "desk-tag", t("desktop.satellite.noGp")));
       }
@@ -7084,8 +7093,13 @@
       renderSettingsRoot();
       if (settingsPath !== "root") renderSettingsSub(settingsPath);
       renderRadioStatus();
+      el.linkText.textContent = linkStatusText(state);
       renderPhone();
       setLockText();
+      renderMapProviderChips(desktopResolveMapMode());
+      updateDesktopAttribution(desktopResolveMapMode());
+      updateTileStats();
+      updateMapCount();
       updateMapRecenter();
       updateScaleBar();
       renderMapOnlineControl();
