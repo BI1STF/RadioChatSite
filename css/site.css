@@ -1937,6 +1937,19 @@ canvas {
   font-weight: 700;
 }
 
+.faq-answer a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 0.18s ease;
+}
+
+.faq-answer a:hover {
+  color: var(--amber);
+}
+
 /* ---------------------- 软件下载 ---------------------- */
 .download {
   padding: 104px 0 118px;
