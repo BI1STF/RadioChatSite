@@ -998,8 +998,54 @@ canvas {
   animation-play-state: paused;
 }
 
-.ticker-track span:nth-child(even) {
+.ticker-track > span:nth-child(even) {
   color: var(--tape);
+}
+
+/* 报文原文着色：与 App 消息记录（深色主题）的 raw-* 配色一致 */
+.ticker-track .raw-callsign {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.ticker-track .raw-dest {
+  color: #c4b5fd;
+  font-weight: 600;
+}
+
+.ticker-track .raw-digi {
+  color: #5eead4;
+}
+
+.ticker-track .raw-digi.is-used {
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.ticker-track .raw-sep {
+  color: #8b9db6;
+}
+
+.ticker-track .raw-info {
+  color: #f2f6fd;
+}
+
+.ticker-track .raw-coord {
+  color: #86efac;
+  font-weight: 600;
+}
+
+.ticker-track .raw-address {
+  color: #f0abfc;
+  font-weight: 600;
+}
+
+.ticker-track .raw-msgid {
+  color: #fdba74;
+}
+
+.ticker-track .raw-hex {
+  color: #5eead4;
 }
 
 /* ---------------------- 通用 Section ---------------------- */

@@ -798,6 +798,79 @@
     var failureCount = 0;
     var urlIndex = 0;
 
+    // 原文着色：与 App「消息记录」的 raw-token 配色/分段保持一致
+    function appendRawToken(parent, cls, text) {
+      if (!text) return;
+      var span = document.createElement("span");
+      span.className = cls;
+      span.textContent = text;
+      parent.appendChild(span);
+    }
+
+    function appendRawBody(parent, body) {
+      if (!body) return;
+      var tail = "";
+      var brace = body.match(/^(.*?)(\{[A-Za-z0-9]+\})$/);
+      if (brace) {
+        body = brace[1];
+        tail = brace[2];
+      }
+      var coord = body.match(/^(\d{2,3}\d{2}\.\d{2}[NS]\/\d{3,4}\d{2}\.\d{2}[EW])(.*)$/);
+      if (coord) {
+        appendRawToken(parent, "raw-coord", coord[1]);
+        appendRawToken(parent, "raw-info", coord[2]);
+      } else {
+        appendRawToken(parent, "raw-info", body);
+      }
+      appendRawToken(parent, "raw-msgid", tail);
+    }
+
+    function appendRawInfo(parent, info) {
+      if (!info) return;
+      if (info.charAt(0) === ":") {
+        var rest = info.slice(1);
+        var sep = rest.indexOf(":");
+        if (sep >= 0) {
+          appendRawToken(parent, "raw-sep", ":");
+          appendRawToken(parent, "raw-address", rest.slice(0, sep));
+          appendRawToken(parent, "raw-sep", ":");
+          appendRawBody(parent, rest.slice(sep + 1));
+          return;
+        }
+      }
+      appendRawBody(parent, info);
+    }
+
+    /** 仅对形如 FROM>DEST[,PATH]:INFO 的 APRS 报文着色，普通提示文本保持原色 */
+    function appendPacket(parent, raw) {
+      var text = String(raw == null ? "" : raw);
+      if (text.indexOf(">") < 0 || text.indexOf(":") < 0) {
+        parent.textContent = text;
+        return;
+      }
+      var colon = text.indexOf(":");
+      var header = text.slice(0, colon);
+      var info = text.slice(colon + 1);
+      var gt = header.indexOf(">");
+      if (gt < 0) {
+        parent.textContent = text;
+        return;
+      }
+      var from = header.slice(0, gt);
+      var parts = header.slice(gt + 1).split(",");
+      appendRawToken(parent, "raw-callsign", from);
+      appendRawToken(parent, "raw-sep", ">");
+      appendRawToken(parent, "raw-dest", parts[0]);
+      for (var i = 1; i < parts.length; i += 1) {
+        var digi = parts[i];
+        var used = /\*$/.test(digi);
+        appendRawToken(parent, "raw-sep", ",");
+        appendRawToken(parent, "raw-digi" + (used ? " is-used" : ""), digi);
+      }
+      appendRawToken(parent, "raw-sep", ":");
+      appendRawInfo(parent, info);
+    }
+
     function renderTicker(items, live) {
       var list = items && items.length ? items : staticItems;
       if (!list.length) return;
@@ -805,7 +878,8 @@
       for (var round = 0; round < 2; round += 1) {
         list.forEach(function (text) {
           var item = document.createElement("span");
-          item.textContent = text;
+          item.className = "ticker-item";
+          appendPacket(item, text);
           track.appendChild(item);
           var sep = document.createElement("span");
           sep.textContent = "◆";
