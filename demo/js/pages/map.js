@@ -262,10 +262,6 @@
     icon: "map",
 
     title: "map.title",
-    subtitle: function () {
-      var frequency = RC.shell.station().frequency;
-      return frequency === "—" ? "—" : frequency + " MHz · APRS";
-    },
 
     actions: function (ctx) {
       return [

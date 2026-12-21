@@ -100,8 +100,7 @@
     pttPortUID: "builtin:0",
     // 兼容旧字段（原生弹窗与旧页面仍可能读取）
     radioPortUID: "usb-headset:1",
-    voicePortUID: "builtin:0",
-    frequency: "145.825"
+    voicePortUID: "builtin:0"
   };
 
   // 权限中心演示状态：真机由系统权限与原生授权回调提供，

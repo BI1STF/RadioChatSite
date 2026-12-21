@@ -289,7 +289,6 @@
   /** 全局站点状态（对应原生层唯一数据源，Web 仅镜像显示；未取到配置前保持中性占位） */
   var station = {
     callsign: "—",
-    frequency: "—",
     connected: false,
     /** 麦克风能否正常收音：决定顶栏显示「守听中」还是「未守听」 */
     listening: false,
@@ -839,7 +838,10 @@
       : "";
 
     dom.navContent.innerHTML = parts.join("") + badge;
-    if (RC.navWave) RC.navWave.setActive(page.id === "chat");
+    // 顶栏声音频谱只属于音频线链路；KISS / 泉盛蓝牙 / APRS 网关没有音频回路
+    if (RC.navWave) {
+      RC.navWave.setActive(page.id === "chat" && (station.linkMode || "audio") === "audio");
+    }
 
     var backBtn = dom.navbar.querySelector("#rcBack");
     if (backBtn) backBtn.addEventListener("click", function () { api.back(); });
@@ -1306,7 +1308,7 @@
       return station;
     },
 
-    /** 更新镜像的原生状态（连接状态灯 / 守听状态 / 链路状态 / 呼号 / 频率） */
+    /** 更新镜像的原生状态（连接状态灯 / 守听状态 / 链路状态 / 呼号） */
     updateStation: function (patch) {
       Object.keys(patch).forEach(function (k) {
         station[k] = patch[k];

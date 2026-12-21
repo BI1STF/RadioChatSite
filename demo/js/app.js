@@ -236,7 +236,6 @@
     var keepLink = digital && station.linkMode === linkMode;
     RC.shell.updateStation({
       callsign: cfg.myCallsign + "-" + cfg.ssid,
-      frequency: cfg.frequency,
       connected: connected,
       listening: listening,
       linkMode: linkMode,

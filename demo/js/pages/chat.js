@@ -1688,8 +1688,7 @@
         activeLinkMode = cfg.aprsLinkMode || "audio";
         ownStation = cfg.ssid > 0 ? cfg.myCallsign + "-" + cfg.ssid : cfg.myCallsign;
         RC.shell.updateStation({
-          callsign: cfg.myCallsign + "-" + cfg.ssid,
-          frequency: cfg.frequency
+          callsign: cfg.myCallsign + "-" + cfg.ssid
         });
         syncImageEntry();
         render();
