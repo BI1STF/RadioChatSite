@@ -2034,6 +2034,123 @@
     };
   }
 
+  /** 星历未加载 / 计算失败时的固定兜底：按卫星清单预设的 aos/duration/maxElev 生成可展示数据 */
+  function fallbackSatellitePass(sat, nowMs) {
+    var aosMin = sat && sat.aos != null && isFinite(Number(sat.aos)) ? Number(sat.aos) : 5;
+    var durationMin = Math.max(1, sat && sat.duration != null && isFinite(Number(sat.duration))
+      ? Number(sat.duration) : 10);
+    var maxElev = Math.max(5, sat && sat.maxElev != null && isFinite(Number(sat.maxElev))
+      ? Number(sat.maxElev) : 35);
+    var aosMs = nowMs + aosMin * 60000;
+    var losMs = aosMs + durationMin * 60000;
+    var tcaMs = (aosMs + losMs) / 2;
+    var inPass = nowMs >= aosMs && nowMs <= losMs;
+    var progress = Math.max(0, Math.min(1, (nowMs - aosMs) / Math.max(1, losMs - aosMs)));
+    var sin = Math.sin(Math.PI * progress);
+    return {
+      aosMs: Math.round(aosMs),
+      tcaMs: Math.round(tcaMs),
+      losMs: Math.round(losMs),
+      maxElev: Math.round(maxElev * 10) / 10,
+      inPass: inPass,
+      progress: progress,
+      azimuth: Math.round((120 + 120 * progress) * 10) / 10,
+      elevation: Math.round((inPass ? Math.max(1, maxElev * sin) : 0) * 10) / 10,
+      rangeKm: Math.round((inPass ? 700 + 600 * Math.abs(progress - 0.5) * 2 : 1900) * 10) / 10,
+      dopplerHz: inPass ? Math.round((progress < 0.5 ? 1 : -1) * 1200 * maxElev / 45) : 0
+    };
+  }
+
+  function fallbackSatelliteLook(sat, nowMs) {
+    var pass = fallbackSatellitePass(sat, nowMs);
+    return {
+      azimuth: pass.azimuth,
+      elevation: pass.elevation,
+      rangeKm: pass.rangeKm,
+      rangeRateMps: 0,
+      dopplerHz: pass.dopplerHz,
+      visible: pass.inPass && pass.elevation > 0,
+      inPass: pass.inPass
+    };
+  }
+
+  function fallbackSatelliteTrack(sat, nowMs) {
+    var pass = fallbackSatellitePass(sat, nowMs);
+    var path = [];
+    var steps = 48;
+    for (var i = 0; i <= steps; i += 1) {
+      var u = i / steps;
+      path.push({
+        t: Math.round(pass.aosMs + (pass.losMs - pass.aosMs) * u),
+        az: Math.round((120 + 120 * u) * 10) / 10,
+        el: Math.round(Math.max(0, pass.maxElev * Math.sin(Math.PI * u)) * 10) / 10
+      });
+    }
+    return {
+      noradId: String(sat.noradId),
+      aosMs: pass.aosMs,
+      tcaMs: pass.tcaMs,
+      losMs: pass.losMs,
+      maxElev: pass.maxElev,
+      path: path,
+      nowMs: nowMs
+    };
+  }
+
+  function fallbackSatelliteSnapshot(observer, nowMs) {
+    var now = nowMs || Date.now();
+    var items = satellites.map(function (sat) {
+      var pass = fallbackSatellitePass(sat, now);
+      return {
+        noradId: String(sat.noradId),
+        name: sat.name,
+        displayName: sat.displayName,
+        uplink: sat.uplink,
+        downlink: sat.downlink,
+        mode: sat.mode,
+        modulation: sat.modulation == null ? null : sat.modulation,
+        baud: sat.baud == null ? null : sat.baud,
+        digiPath: sat.digiPath == null ? null : sat.digiPath,
+        ctcssHz: 0,
+        invert: false,
+        status: "active",
+        notes: sat.note,
+        hasGp: true,
+        inPass: pass.inPass,
+        aos: new Date(pass.aosMs).toISOString(),
+        tca: new Date(pass.tcaMs).toISOString(),
+        los: new Date(pass.losMs).toISOString(),
+        maxElev: pass.maxElev,
+        aosAzimuth: 120,
+        tcaAzimuth: 180,
+        losAzimuth: 240,
+        azimuth: pass.azimuth,
+        elevation: pass.elevation,
+        rangeKm: pass.rangeKm,
+        doppler: pass.dopplerHz
+      };
+    }).sort(function (a, b) {
+      if (a.inPass !== b.inPass) return a.inPass ? -1 : 1;
+      return new Date(a.aos).getTime() - new Date(b.aos).getTime();
+    });
+    return {
+      observer: observer || {
+        latitude: location.latitude, longitude: location.longitude, altitude: 42,
+        granted: true, source: "gps", accuracy: location.accuracy,
+        status: "authorized", fixAt: new Date(now - 12000).toISOString(), ageSec: 12
+      },
+      catalog: {
+        updatedAt: null,
+        source: "bundled",
+        stale: false,
+        count: items.length,
+        warning: null,
+        directory: directorySnapshot()
+      },
+      satellites: items
+    };
+  }
+
   var demoTrackingTimer = null;
   var demoAttitudeTimer = null;
   var demoTrackTick = 0;
@@ -2082,11 +2199,14 @@
     demoTrackTick = 0;
     var sat = satellites.filter(function (item) { return String(item.noradId) === String(noradId); })[0];
     var eph = global.RC && global.RC.satelliteEphemeris;
-    if (!sat || !eph) return;
+    if (!sat) return;
     startAttitudeTicker();
     function emit() {
       if (demoTrackedNorad !== String(noradId)) return;
-      var look = eph.lookNow(sat, satelliteObserver(), Date.now());
+      var look = eph && typeof eph.lookNow === "function"
+        ? eph.lookNow(sat, satelliteObserver(), Date.now())
+        : null;
+      if (!look) look = fallbackSatelliteLook(sat, Date.now());
       if (!look) return;
       var info = passInfo || {};
       push("satellite.onTrack", {
@@ -4122,17 +4242,13 @@
         status: "authorized", fixAt: new Date(Date.now() - 12000).toISOString(), ageSec: 12
       };
       if (!eph) {
-        return {
-          observer: observer,
-          catalog: {
-            updatedAt: null, source: "unavailable", stale: false, count: 0, warning: "network",
-            directory: directorySnapshot()
-          },
-          satellites: []
-        };
+        return fallbackSatelliteSnapshot(observer, Date.now());
       }
       var now = Date.now();
       return eph.getSnapshot(satellites, observer, now).then(function (snap) {
+        if (!snap || !snap.satellites || !snap.satellites.length) {
+          return fallbackSatelliteSnapshot(observer, now);
+        }
         var directory;
         if (snap.source === "network") {
           directory = {
@@ -4157,6 +4273,8 @@
           },
           satellites: snap.satellites
         };
+      }).catch(function () {
+        return fallbackSatelliteSnapshot(observer, now);
       });
     },
 
@@ -4199,8 +4317,8 @@
       var noradId = String((params && params.noradId) || "");
       var eph = global.RC && global.RC.satelliteEphemeris;
       var sat = satellites.filter(function (item) { return String(item.noradId) === noradId; })[0];
-      if (!eph || !sat) return Promise.reject({ code: "NATIVE_ERROR", message: "暂无可用星历" });
-      return eph.trackSnapshot(sat, satelliteObserver(), Date.now()).then(function (info) {
+      if (!sat) return Promise.reject({ code: "NATIVE_ERROR", message: "暂无可用星历" });
+      function resultFromInfo(info) {
         startDemoTracking(noradId, info);
         return {
           noradId: noradId,
@@ -4211,6 +4329,14 @@
           maxElev: info.maxElev,
           path: info.path
         };
+      }
+      if (!eph || typeof eph.trackSnapshot !== "function") {
+        return Promise.resolve(resultFromInfo(fallbackSatelliteTrack(sat, Date.now())));
+      }
+      return eph.trackSnapshot(sat, satelliteObserver(), Date.now()).then(function (info) {
+        return resultFromInfo(info);
+      }).catch(function () {
+        return resultFromInfo(fallbackSatelliteTrack(sat, Date.now()));
       });
     },
 

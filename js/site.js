@@ -327,6 +327,21 @@
     });
   }
 
+  var DEMO_EPHEMERIS_IDS = [
+    "25544", "26931", "59112", "62656", "67683",
+    "60237", "27607", "44879", "50466"
+  ];
+
+  /** 进入官网即预取卫星星历：成功则写入本地缓存供演示页复用，失败由演示页固定兜底值接管 */
+  function preloadDemoEphemeris() {
+    var eph = global.RC && global.RC.satelliteEphemeris;
+    if (!eph || typeof eph.ensureLoaded !== "function") return;
+    try {
+      var pending = eph.ensureLoaded(DEMO_EPHEMERIS_IDS);
+      if (pending && typeof pending.catch === "function") pending.catch(function () {});
+    } catch (err) { /* 星历预取失败不阻塞页面 */ }
+  }
+
   function initDemo() {
     var mobileFrame = byId("mobileDemoFrame");
     var desktopFrame = byId("desktopDemoFrame");
@@ -1123,6 +1138,7 @@
   function boot() {
     initLanguage();
     initTheme();
+    preloadDemoEphemeris();
     initDemo();
     syncThemeUI();
     initFrameFit();
