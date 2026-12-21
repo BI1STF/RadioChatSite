@@ -10,7 +10,7 @@
     />
     <title>RadioChat · 让每一台对讲机成为智能终端</title>
     <link rel="icon" type="image/png" href="assets/app-icon.png" />
-    <link rel="stylesheet" href="css/site.css?v=20261221b" />
+    <link rel="stylesheet" href="css/site.css?v=20261221c" />
     <script>
       /* 首帧前落主题与语言，避免刷新闪烁 */
       (function () {
@@ -468,7 +468,7 @@
             <details class="faq-item">
               <summary>
                 <span class="faq-index" aria-hidden="true"></span>
-                <span class="faq-q" data-i18n="faq.link.q">音频线、USB、蓝牙 KISS/SPP 与泉盛 K10 私有协议该怎么选？</span>
+                <span class="faq-q" data-i18n="faq.link.q">音频线、USB、蓝牙 KISS/SPP 与泉盛 K8 协议该怎么选？</span>
                 <span class="faq-toggle" aria-hidden="true"></span>
               </summary>
               <div class="faq-answer" data-i18n-html="faq.link.a">
@@ -476,7 +476,7 @@
                   <li><strong>音频线（AFSK）：当前不建议作为首选</strong>，受手机音频路由、音量与增益、VOX/PTT 和线材射频干扰影响，稳定性仍不理想，仅建议在无其他方案时尝试。</li>
                   <li><strong>USB KISS TNC</strong>：Android 可通过 OTG 连接支持 KISS TNC 的手台固件（如泉盛 UV-K1 刷 F4HWN 固件并启用 KISS TNC）或外置 USB KISS TNC；iOS 不支持通用 USB 串口。</li>
                   <li><strong>蓝牙 KISS / SPP / BLE</strong>：Android 支持已配对的蓝牙 SPP TNC；iOS 仅支持标准蓝牙 LE KISS TNC。常见可用设备包括 Mobilinkd TNC3/TNC4（BLE 模式）、BTECH UV-PRO 及 HC-05 等 SPP 模块，具体以设备说明与固件为准。</li>
-                  <li><strong>泉盛 K10 私有协议</strong>：仅适用于泉盛 UV-K10 Pro 的 BLE 私有协议（K8），仅验证过 8.01.49 与 8.02.16 固件；其他固件可能提示未验证。RadioChat 不修改电台参数，发送成功只代表电台已接受。</li>
+                  <li><strong>泉盛 K8 协议</strong>：通过蓝牙 BLE 对接 K8 协议，目前支持泉盛 UV-K10 Pro，已验证 8.01.49 与 8.02.16 固件；其他固件可能提示未验证。RadioChat 不修改电台参数，发送成功只代表电台已接受。</li>
                 </ul>
               </div>
             </details>
@@ -484,12 +484,13 @@
             <details class="faq-item">
               <summary>
                 <span class="faq-index" aria-hidden="true"></span>
-                <span class="faq-q" data-i18n="faq.map.q">地图底图和离线瓦片怎么用才合规？</span>
+                <span class="faq-q" data-i18n="faq.map.q">地图底图和离线瓦片怎么使用？</span>
                 <span class="faq-toggle" aria-hidden="true"></span>
               </summary>
               <div class="faq-answer" data-i18n-html="faq.map.a">
-                <p>内置底图使用<strong>天地图</strong>在线服务，需要你自行申请并填写天地图 Key，遵守天地图服务条款以及署名、审图号等要求；离线缓存仅限你已确认获得离线使用授权的数据源，缓存瓦片只能在本机查看，<strong>严禁批量抓取、转存、导出或再分发</strong>。</p>
-                <p>海外或需要其他底图时，可在自定义图源中自行寻找并配置合法、合适的瓦片服务，并自行确认其使用许可与当地地图法规；坐标系需与图源匹配（高德 / 腾讯为 GCJ-02，百度为 BD-09，多数国际图源为 WGS-84）。瓦片服务不可用或配额受限时，请更换自己有权限使用的图源。</p>
+                <p>内置底图使用<strong>天地图</strong>在线服务，需要你自行申请并填写天地图 Key，地图上的署名与审图号会自动展示。需要离线使用时，在已获得对应数据源离线使用授权的区域添加离线区域即可，下载在后台进行，可在离线地图管理中查看和管理。</p>
+                <p>海外或想使用其他地图时，可在自定义图源中配置自己的瓦片服务；坐标系需与图源匹配（高德 / 腾讯为 GCJ-02，百度为 BD-09，多数国际图源为 WGS-84）。</p>
+                <p><strong>可直接复制给 AI：请帮我为 RadioChat 寻找并配置一个适合当前地区的自定义瓦片图源。图源需要同时提供「底图」和「标注」两个图层，请给出图源名称、底图与标注各自的瓦片地址模板、坐标系（WGS-84 / GCJ-02 / BD-09）、是否需要 Key 以及配额或使用限制，并优先推荐稳定、允许个人使用的图源。</strong></p>
               </div>
             </details>
 
@@ -512,8 +513,8 @@
                 <span class="faq-toggle" aria-hidden="true"></span>
               </summary>
               <div class="faq-answer" data-i18n-html="faq.gateway.a">
-                <p>数字中继会把收到的报文再次发射，占用空口资源；请按当地约定设置路径与最大跳数，只转发确有必要且合法的报文，避免长路径、重复转发或泛洪干扰其他用户。APRS-IS 网关仅应在合法呼号、校验码与当地网络许可下开启，并遵守服务端规则。</p>
-                <p>原始报文仅用于查看与排错，非标准或未覆盖的报文类型可能显示为未识别；请勿通过软件批量注入或伪造空口报文。</p>
+                <p>数字中继会把收到的报文再次发射，让同一频率更拥挤，可能影响其他用户收发；请按当地约定设置路径与最大跳数，只转发确有必要且合法的报文，避免长路径、重复转发或持续占用频道。APRS-IS 网关仅应在合法呼号、校验码与当地网络许可下开启，并遵守服务端规则。</p>
+                <p>原始报文仅用于查看与排错，非标准或未覆盖的报文类型可能显示为未识别；请勿通过软件批量注入或伪造无线电报文。</p>
               </div>
             </details>
 
@@ -531,12 +532,13 @@
             <details class="faq-item">
               <summary>
                 <span class="faq-index" aria-hidden="true"></span>
-                <span class="faq-q" data-i18n="faq.privacy.q">隐私、本地数据和远程界面安全吗？</span>
+                <span class="faq-q" data-i18n="faq.privacy.q">隐私、权限和本地数据安全吗？</span>
                 <span class="faq-toggle" aria-hidden="true"></span>
               </summary>
               <div class="faq-answer" data-i18n-html="faq.privacy.a">
-                <p>消息、联系人、台站、短语与设置默认保存在本机，不会上传到开发者服务器；卸载应用或在存储管理中清理会删除本机数据，请自行评估重要记录并谨慎清理。开启桌面端远程界面后，同一局域网内的浏览器可以访问手机端；请在可信网络中按需开启，不要将端口暴露到公网，不用时关闭远程访问。</p>
-                <p>官网与演示页展示的事件、消息和位置为模拟或公开数据，仅用于演示界面效果，不代表真实收发能力或实际地图内容。</p>
+                <p><strong>权限透明</strong>：应用仅在用到对应功能时申请所需权限——位置用于位置上报与地图显示，麦克风用于语音和音频线收发，相机用于扫描二维码，蓝牙 / USB 用于连接电台，网络用于 APRS-IS、星历更新与网络辅助定位，通知与后台定位用于后台提示和信标发送；可随时在系统设置中关闭。</p>
+                <p><strong>截至目前，RadioChat 只是本地工具程序，没有开发者服务器</strong>：消息、联系人、台站、短语与设置默认只保存在本机，不会上传到开发者服务器；卸载应用或在存储管理中清理会删除本机数据。使用 APRS-IS 网关、在线地图或星历更新时，应用会直接连接对应的第三方服务，不经过开发者服务器。</p>
+                <p>开启桌面端远程界面后，同一局域网内的浏览器可以访问手机端；请在可信网络中按需开启，不要将端口暴露到公网，不用时关闭远程访问。官网与演示页展示的事件、消息和位置为模拟或公开数据，仅用于演示界面效果。</p>
               </div>
             </details>
 
@@ -622,8 +624,8 @@
       </div>
     </footer>
 
-    <script src="js/site-i18n.js?v=20261221b"></script>
-    <script src="js/demo-events.js?v=20261221b"></script>
-    <script src="js/site.js?v=20261221b"></script>
+    <script src="js/site-i18n.js?v=20261221c"></script>
+    <script src="js/demo-events.js?v=20261221c"></script>
+    <script src="js/site.js?v=20261221c"></script>
   </body>
 </html>
