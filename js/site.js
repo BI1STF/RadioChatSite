@@ -220,6 +220,7 @@
 
   var consoleMinimized = false;
   var consoleClosed = false;
+  var demoInView = false;
 
   function updateConsoleControls() {
     var panel = byId("demoConsole");
@@ -227,8 +228,8 @@
     var closeBtn = byId("demoCloseBtn");
     var reopenBtn = byId("demoReopenBtn");
     if (!panel) return;
-    panel.hidden = consoleClosed;
-    panel.classList.toggle("is-minimized", consoleMinimized && !consoleClosed);
+    panel.hidden = consoleClosed || !demoInView;
+    panel.classList.toggle("is-minimized", consoleMinimized && !consoleClosed && demoInView);
     if (minBtn) {
       var minLabel = I18N.t(consoleMinimized ? "demo.console.max" : "demo.console.min");
       minBtn.setAttribute("aria-label", minLabel);
@@ -240,7 +241,41 @@
       closeBtn.setAttribute("aria-label", closeLabel);
       closeBtn.setAttribute("title", closeLabel);
     }
-    if (reopenBtn) reopenBtn.hidden = !consoleClosed;
+    if (reopenBtn) reopenBtn.hidden = !consoleClosed || !demoInView;
+  }
+
+  /** 事件流仅在移动端 / 桌面端两个演示页进入视口时显示，其余位置隐藏 */
+  function updateDemoInView() {
+    var screens = document.querySelectorAll(".demo-screen");
+    var viewportH = global.innerHeight || document.documentElement.clientHeight || 0;
+    var margin = Math.min(120, viewportH * 0.16);
+    var visible = false;
+    Array.prototype.forEach.call(screens, function (screen) {
+      var rect = screen.getBoundingClientRect();
+      if (rect.bottom > margin && rect.top < viewportH - margin) visible = true;
+    });
+    if (visible === demoInView) return;
+    demoInView = visible;
+    updateConsoleControls();
+  }
+
+  function initConsoleVisibility() {
+    var ticking = false;
+    function schedule() {
+      if (ticking) return;
+      ticking = true;
+      var run = function () {
+        ticking = false;
+        updateDemoInView();
+      };
+      if (global.requestAnimationFrame) global.requestAnimationFrame(run);
+      else global.setTimeout(run, 60);
+    }
+    global.addEventListener("scroll", schedule, { passive: true });
+    global.addEventListener("resize", schedule);
+    updateDemoInView();
+    global.setTimeout(updateDemoInView, 300);
+    global.setTimeout(updateDemoInView, 1000);
   }
 
   function bindConsoleControls() {
@@ -1088,6 +1123,7 @@
     initHeroDotCloud();
     initTicker();
     initFooterWordmark();
+    initConsoleVisibility();
     if (DEMO) DEMO.setLanguage(I18N.getLanguage());
     renderLog();
     updateDemoStatus();

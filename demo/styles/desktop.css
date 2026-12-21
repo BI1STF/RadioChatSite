@@ -663,31 +663,6 @@ body.desk-body {
   border-right: 2px solid currentColor;
 }
 
-.desk-map-legend {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 4;
-  display: flex;
-  gap: 14px;
-  padding: 8px 12px;
-  background: var(--desk-chip-bg);
-  border: 1px solid var(--desk-border);
-  border-radius: var(--rc-radius);
-  font-size: 11px;
-  color: var(--rc-text-2);
-  box-shadow: var(--desk-elev-2), var(--desk-hi);
-  -webkit-backdrop-filter: var(--desk-blur);
-  backdrop-filter: var(--desk-blur);
-}
-
-.desk-map-legend i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 5px;
-}
 
 /* ---------- 中间：页面区（会话 / 通讯录 / 台站 / 卫星 / 设置） ---------- */
 .desk-page {
