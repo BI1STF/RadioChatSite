@@ -10241,7 +10241,7 @@
 /* 消息记录：收发信号列表（紧凑样式，原文默认折叠） */
 .signal-search {
   position: relative;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .signal-search-input {
@@ -10366,8 +10366,8 @@
 .signal-toolbar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 2px 0 8px;
+  gap: 4px;
+  padding: 1px 0 6px;
 }
 
 .signal-count {
@@ -10400,7 +10400,7 @@
   background: var(--rc-surface);
   color: var(--rc-text-2);
   border-radius: 999px;
-  padding: 3px 8px;
+  padding: 2px 7px;
   font-size: 11.5px;
   line-height: 1.25;
   cursor: pointer;
@@ -10423,7 +10423,7 @@
 .signal-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .signal-item {
@@ -10431,7 +10431,7 @@
   background: var(--rc-surface);
   border: 1px solid var(--rc-border);
   border-radius: 12px;
-  padding: 7px 10px;
+  padding: 5px 9px;
   box-shadow: var(--rc-shadow-1);
   -webkit-touch-callout: none;
 }
@@ -10519,18 +10519,23 @@
 }
 
 .signal-route {
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 11.5px;
+  line-height: 1.25;
   color: var(--rc-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.signal-route[hidden] {
+  display: none;
+}
+
 .signal-summary {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--rc-text);
   word-break: break-word;
   display: -webkit-box;
@@ -10539,15 +10544,19 @@
   overflow: hidden;
 }
 
+.signal-summary[hidden] {
+  display: none;
+}
+
 .signal-raw {
-  margin: 6px 0 0;
-  padding: 6px 8px;
+  margin: 1px 0 0;
+  padding: 2px 7px;
   border-radius: 8px;
   background: var(--rc-surface-2);
   color: var(--rc-text-2);
   font-family: var(--rc-mono);
   font-size: 11px;
-  line-height: 1.45;
+  line-height: 1.35;
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -10660,6 +10669,23 @@
 
 .signal-expand.is-open .signal-triangle {
   transform: rotate(90deg);
+}
+
+.signal-more {
+  display: block;
+  margin: 2px auto 0;
+  border: 1px solid var(--rc-hairline);
+  border-radius: 999px;
+  background: var(--rc-surface);
+  color: var(--rc-text-2);
+  padding: 4px 14px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.signal-more[hidden] {
+  display: none;
 }
 
 .signal-empty {

@@ -52,6 +52,7 @@
   var signalAlwaysRaw = false;
   var signalExpanded = {};
   var signalView = null;
+  var signalListObserver = null;
   var SIGNAL_FILTER_TAGS = ["tx", "rx", "rf", "aprsIs", "text", "position", "status", "relay", "micE", "other"];
   var formSubmit = null;
   var mapSettings = null;
@@ -1619,6 +1620,7 @@
             img = document.createElement("img");
             img.className = "desk-tile desk-tile-" + layerSpec.layer;
             img.alt = "";
+            img.draggable = false;
             img.decoding = "async";
             img.dataset.loaded = "";
             img.dataset.visible = "1";
@@ -1977,6 +1979,11 @@
     function distance(a, b) {
       return Math.hypot(a.x - b.x, a.y - b.y);
     }
+
+    // Windows 等桌面浏览器中，图片默认拖拽会中断地图平移；显式阻止原生拖拽
+    el.mapCanvas.addEventListener("dragstart", function (event) {
+      event.preventDefault();
+    });
 
     el.mapCanvas.addEventListener("pointerdown", function (event) {
       pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
@@ -4295,10 +4302,15 @@
   function renderSignals() {
     clear(el.settingsSubBody);
     signalView = null;
+    if (signalListObserver) {
+      signalListObserver.disconnect();
+      signalListObserver = null;
+    }
     if (!signalsLoaded) {
       el.settingsSubBody.appendChild(node("div", "desk-empty", t("desktop.settings.loading")));
       return;
     }
+    if (config) signalAlwaysRaw = config.signalRawAlways === true;
 
     var tools = node("div", "desk-signal-tools");
     var searchBox = node("div", "desk-signal-search");
@@ -4329,9 +4341,19 @@
     alwaysBtn.type = "button";
     alwaysBtn.setAttribute("aria-pressed", String(signalAlwaysRaw));
     alwaysBtn.addEventListener("click", function () {
-      signalAlwaysRaw = !signalAlwaysRaw;
-      alwaysBtn.setAttribute("aria-pressed", String(signalAlwaysRaw));
-      paintList();
+      var next = !signalAlwaysRaw;
+      signalAlwaysRaw = next;
+      if (config) config.signalRawAlways = next;
+      alwaysBtn.setAttribute("aria-pressed", String(next));
+      if (signalView) signalView.syncRawAll();
+      RC.bridge.call("config.set", { values: { signalRawAlways: next } })
+        .catch(function (err) {
+          signalAlwaysRaw = !next;
+          if (config) config.signalRawAlways = !next;
+          alwaysBtn.setAttribute("aria-pressed", String(!next));
+          if (signalView) signalView.syncRawAll();
+          toast(writeError(err));
+        });
     });
     var clearBtn = node("button", "desk-signal-action desk-danger", t("signalLog.clear"));
     clearBtn.type = "button";
@@ -4370,6 +4392,9 @@
     tools.appendChild(filterRow);
 
     var list = node("div", "desk-signal-list");
+    var listMore = node("button", "desk-signal-more", t("signalLog.loadMore"));
+    listMore.type = "button";
+    listMore.hidden = true;
     var empty = node("div", "desk-empty", "");
 
     function updateSignalQuery() {
@@ -4389,25 +4414,42 @@
       searchInput.focus();
     });
 
+    var SIGNAL_BATCH_SIZE = 50;
+    var visibleCache = [];
+    var renderedCount = 0;
+    var itemsById = {};
+
     function findItem(id) {
-      var nodes = list.querySelectorAll(".desk-signal-item");
-      for (var i = 0; i < nodes.length; i += 1) {
-        if (nodes[i].getAttribute("data-id") === id) return nodes[i];
-      }
-      return null;
+      return itemsById[id] || null;
     }
 
     function syncRaw(item, record) {
       var rawEl = item.querySelector(".desk-signal-raw");
+      var routeEl = item.querySelector(".desk-signal-route");
+      var summaryEl = item.querySelector(".desk-signal-summary");
       var btn = item.querySelector(".desk-signal-expand");
-      var open = signalAlwaysRaw || !!signalExpanded[record.id];
+      var hasRaw = !!(record.raw || "");
+      var open = hasRaw && (signalAlwaysRaw || !!signalExpanded[record.id]);
+      if (open && rawEl.getAttribute("data-filled") !== "1") {
+        appendSignalRaw(rawEl, record.raw || "");
+        rawEl.setAttribute("data-filled", "1");
+      }
       rawEl.hidden = !open;
-      btn.hidden = signalAlwaysRaw || !(record.raw || "");
+      if (routeEl) routeEl.hidden = open;
+      if (summaryEl) summaryEl.hidden = open;
+      btn.hidden = signalAlwaysRaw || !hasRaw;
       btn.classList.toggle("is-open", open && !signalAlwaysRaw);
       btn.setAttribute("aria-expanded", String(!!open));
       var label = t(open ? "signalLog.collapse" : "signalLog.expand");
       btn.setAttribute("aria-label", label);
       btn.title = label;
+    }
+
+    function syncAllRaw() {
+      for (var i = 0; i < list.children.length; i += 1) {
+        var item = list.children[i];
+        if (item.__record) syncRaw(item, item.__record);
+      }
     }
 
     function toggleExpanded(record) {
@@ -4493,8 +4535,8 @@
       var rawEl = document.createElement("pre");
       rawEl.className = "desk-signal-raw";
       rawEl.hidden = true;
-      appendSignalRaw(rawEl, record.raw || "");
       item.appendChild(rawEl);
+      item.__record = record;
 
       var press = { x: 0, y: 0, timer: null };
       function cancelPress() {
@@ -4529,6 +4571,41 @@
       return item;
     }
 
+    function appendNextPage() {
+      if (renderedCount >= visibleCache.length) {
+        listMore.hidden = true;
+        return;
+      }
+      var end = Math.min(renderedCount + SIGNAL_BATCH_SIZE, visibleCache.length);
+      var fragment = document.createDocumentFragment();
+      for (; renderedCount < end; renderedCount += 1) {
+        var record = visibleCache[renderedCount];
+        var item = makeItem(record);
+        itemsById[record.id] = item;
+        fragment.appendChild(item);
+      }
+      list.appendChild(fragment);
+      var hasMore = renderedCount < visibleCache.length;
+      listMore.hidden = !hasMore;
+      if (hasMore && signalListObserver) {
+        signalListObserver.unobserve(listMore);
+        signalListObserver.observe(listMore);
+      }
+    }
+
+    listMore.addEventListener("click", appendNextPage);
+    if (typeof IntersectionObserver === "function") {
+      signalListObserver = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i += 1) {
+          if (entries[i].isIntersecting) {
+            appendNextPage();
+            break;
+          }
+        }
+      }, { root: el.settingsSubBody, rootMargin: "320px 0px" });
+      signalListObserver.observe(listMore);
+    }
+
     function updateCount() {
       if (signalRegexInvalid) {
         countEl.textContent = t("signalLog.search.regex.invalid");
@@ -4546,10 +4623,11 @@
 
     function paintList() {
       var visible = signals.filter(signalMatches);
+      visibleCache = visible;
+      renderedCount = 0;
+      itemsById = {};
       clear(list);
-      visible.forEach(function (record) {
-        list.appendChild(makeItem(record));
-      });
+      appendNextPage();
       empty.textContent = signalRegexInvalid
         ? t("signalLog.search.regex.invalid")
         : t(signals.length ? "signalLog.empty.filtered" : "signalLog.empty");
@@ -4582,9 +4660,39 @@
     signalView = {
       paintList: paintList,
       updateCount: updateCount,
+      syncRawAll: syncAllRaw,
       prepend: function (record) {
-        list.insertBefore(makeItem(record), list.firstChild);
+        var item = makeItem(record);
+        itemsById[record.id] = item;
+        list.insertBefore(item, list.firstChild);
+        visibleCache.unshift(record);
+        renderedCount += 1;
+        listMore.hidden = renderedCount >= visibleCache.length;
+        if (!listMore.hidden && signalListObserver) {
+          signalListObserver.unobserve(listMore);
+          signalListObserver.observe(listMore);
+        }
         empty.hidden = true;
+      },
+      updateRecord: function (record) {
+        var visibleIndex = -1;
+        for (var i = 0; i < visibleCache.length; i += 1) {
+          if (visibleCache[i].id === record.id) { visibleIndex = i; break; }
+        }
+        var nowMatches = signalMatches(record);
+        var wasVisible = visibleIndex >= 0;
+        if (wasVisible && nowMatches) visibleCache[visibleIndex] = record;
+        if (wasVisible !== nowMatches) {
+          signalView.repaintPreservingScroll();
+          return;
+        }
+        if (!nowMatches) return;
+        var item = itemsById[record.id];
+        if (item) {
+          var nextItem = makeItem(record);
+          itemsById[record.id] = nextItem;
+          if (item.parentNode) item.parentNode.replaceChild(nextItem, item);
+        }
       },
       repaintPreservingScroll: function () {
         var top = el.settingsSubBody.scrollTop;
@@ -4595,6 +4703,7 @@
 
     el.settingsSubBody.appendChild(tools);
     el.settingsSubBody.appendChild(list);
+    el.settingsSubBody.appendChild(listMore);
     el.settingsSubBody.appendChild(empty);
     renderFilters();
     paintList();
@@ -7124,6 +7233,16 @@
           else setView("chat");
         }
       }
+      if (payload && typeof payload.signalRawAlways === "boolean") {
+        if (config) config.signalRawAlways = payload.signalRawAlways;
+        if (signalAlwaysRaw !== payload.signalRawAlways) {
+          signalAlwaysRaw = payload.signalRawAlways;
+          if (settingsPath === "signals" && signalView) signalView.syncRawAll();
+        }
+      }
+      if (payload && payload.origin === "desktop" && settingsPath === "signals" && signalView) {
+        return;
+      }
       if (settingsPath === "device" || linkChanged) loadDevices();
       loadSettings();
     });
@@ -7180,7 +7299,7 @@
       }
       if (existing >= 0) {
         signals[existing] = record;
-        if (settingsPath === "signals" && signalView) signalView.repaintPreservingScroll();
+        if (settingsPath === "signals" && signalView) signalView.updateRecord(record);
         return;
       }
       signals.unshift(record);

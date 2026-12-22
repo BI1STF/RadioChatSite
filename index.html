@@ -6,14 +6,169 @@
     <meta name="theme-color" content="#f0e9db" />
     <meta
       name="description"
-      content="RadioChat 是面向业余无线电玩家的本地通信新玩具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪与桌面端远程界面。"
+      content="RadioChat 是面向业余无线电玩家的本地通信工具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪、KISS TNC 音频/蓝牙连接与桌面端远程界面，无需云端服务。"
     />
-    <title>RadioChat · 让每一台对讲机成为智能终端</title>
+    <meta name="keywords" content="RadioChat,业余无线电,APRS,对讲机,手台,智能信标,KISS TNC,AFSK,AX.25,卫星过境,离线地图,桌面端远程,amateur radio,APRS messaging" />
+    <meta name="author" content="BI1STF" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="RadioChat" />
+    <meta property="og:title" content="RadioChat · 业余无线电 APRS 与对讲机智能终端" />
+    <meta property="og:description" content="RadioChat 是面向业余无线电玩家的本地通信工具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪、KISS TNC 音频/蓝牙连接与桌面端远程界面，无需云端服务。" />
+    <meta property="og:url" content="https://bi1stf.github.io/RadioChatSite/" />
+    <meta property="og:image" content="https://bi1stf.github.io/RadioChatSite/assets/app-icon.png" />
+    <meta property="og:image:width" content="256" />
+    <meta property="og:image:height" content="256" />
+    <meta property="og:image:alt" content="RadioChat 应用图标" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="RadioChat · 业余无线电 APRS 与对讲机智能终端" />
+    <meta name="twitter:description" content="RadioChat 是面向业余无线电玩家的本地通信工具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪、KISS TNC 音频/蓝牙连接与桌面端远程界面，无需云端服务。" />
+    <meta name="twitter:image" content="https://bi1stf.github.io/RadioChatSite/assets/app-icon.png" />
+    <title>RadioChat · 业余无线电 APRS 与对讲机智能终端</title>
+    <link rel="canonical" href="https://bi1stf.github.io/RadioChatSite/" />
     <link rel="icon" type="image/png" href="assets/app-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="preconnect" href="https://celestrak.org" crossorigin />
-    <link rel="stylesheet" href="css/site.css?v=20261222b" />
+    <link rel="stylesheet" href="css/site.css?v=20261222c" />
     <script defer src="demo/vendor/satellite.min.js"></script>
-    <script defer src="demo/js/satellite-ephemeris.js?v=20261222b"></script>
+    <script defer src="demo/js/satellite-ephemeris.js?v=20261222c"></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://bi1stf.github.io/RadioChatSite/#website",
+            "name": "RadioChat",
+            "alternateName": "RadioChat 业余无线电",
+            "url": "https://bi1stf.github.io/RadioChatSite/",
+            "description": "RadioChat 是面向业余无线电玩家的本地通信工具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪、KISS TNC 音频/蓝牙连接与桌面端远程界面。",
+            "inLanguage": ["zh-Hans", "en"],
+            "publisher": { "@id": "https://bi1stf.github.io/RadioChatSite/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://bi1stf.github.io/RadioChatSite/#organization",
+            "name": "RadioChat",
+            "url": "https://bi1stf.github.io/RadioChatSite/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://bi1stf.github.io/RadioChatSite/assets/app-icon.png",
+              "width": 256,
+              "height": 256
+            },
+            "email": "BI1STF@outlook.com",
+            "founder": { "@type": "Person", "name": "BI1STF" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://bi1stf.github.io/RadioChatSite/#app",
+            "name": "RadioChat",
+            "url": "https://bi1stf.github.io/RadioChatSite/",
+            "image": "https://bi1stf.github.io/RadioChatSite/assets/app-icon.png",
+            "operatingSystem": "iOS, Android, Web",
+            "applicationCategory": "UtilitiesApplication",
+            "applicationSubCategory": "Amateur Radio",
+            "description": "RadioChat 是面向业余无线电玩家的本地通信工具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪、KISS TNC 音频/蓝牙连接与桌面端远程界面。",
+            "inLanguage": ["zh-Hans", "en"],
+            "featureList": [
+              "APRS 文字与位置",
+              "智能信标",
+              "离线地图与轨迹",
+              "卫星过境追踪",
+              "APRS-IS 网关",
+              "KISS TNC 与音频/蓝牙连接",
+              "数字中继转发",
+              "桌面端远程界面",
+              "本地优先与隐私"
+            ],
+            "publisher": { "@id": "https://bi1stf.github.io/RadioChatSite/#organization" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://bi1stf.github.io/RadioChatSite/#faq",
+            "url": "https://bi1stf.github.io/RadioChatSite/#faq",
+            "inLanguage": "zh-Hans",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "业余无线电发射、中继与网关有哪些法规要求？违法会有什么后果？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "RadioChat 只是手机与电台之间的本地通信辅助工具，能否实际发射、以多大功率在什么频率发射取决于连接的对讲机/电台及其设置。使用发射、中继或网关功能前需持有当地有效业余无线电操作证书与电台执照，或符合当地免执照规定；各国对频段、功率、呼号、中继和报文内容的要求不同，违法可能面临警告、罚款、没收设备、吊销执照甚至刑事责任。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "APRS 发射、中继与网关为什么必须设置合法呼号？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "发送 APRS 消息、信标或开启数字中继与 iGate 网关时，必须填写本人真实有效的业余无线电呼号（必要时带 SSID），并确保与执照信息一致。不得借用、伪造或使用未分配呼号；APRS-IS 网关还需要对应的校验码，并遵守当地频率、路径与网络约定。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "音频线、USB、蓝牙 KISS/SPP 与泉盛 K8 协议该怎么选？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "音频线（AFSK）当前不建议作为首选，稳定性仍不理想。Android 可通过 OTG 连接支持 KISS TNC 的手台固件或外置 USB KISS TNC；Android 支持已配对的蓝牙 SPP TNC，iOS 仅支持标准蓝牙 LE KISS TNC。泉盛 K8 协议通过蓝牙 BLE 对接，目前支持泉盛 UV-K10 Pro，已验证 8.01.49 与 8.02.16 固件。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "地图底图和离线瓦片怎么使用？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "内置底图使用天地图在线服务，需要自行申请并填写天地图 Key；离线使用时可添加已获得离线授权的离线区域。海外或其他地图可在自定义图源中配置高德、腾讯、百度、天地图、Esri、OpenStreetMap、OpenTopoMap、CARTO、Stamen、Mapbox、Google 地图、Bing 地图等常见瓦片服务，支持底图和标注两个图层。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "消息发送成功就能保证对方收到吗？中文和长消息有什么限制？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "不能保证。APRS 没有端到端送达确认，消息可能延迟、丢失或重复。中文、UTF-8 长文本、名片与位置共享属于非标准 APRS 扩展，标准接收端可能乱码或无法解析；部分链路正文最多 67 个 UTF-8 字节，长消息会自动分片，但依赖对端支持。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "使用数字中继与 APRS-IS 网关时要注意什么？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "数字中继会再次发射收到的报文，让同一频率更拥挤并可能影响其他用户；应按当地约定设置路径与最大跳数，只转发确有必要且合法的报文，避免持续占用频道。APRS-IS 网关应在合法呼号、校验码与当地网络许可下开启，并遵守服务端规则。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "卫星过境、定位与多普勒数据准确吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "卫星目录、过境预报、方位俯仰与多普勒频移基于公开星历和本机时间、位置计算，仅供参考；定位来自系统 GPS 或网络辅助定位，精度有限；位置共享可能被射频范围内任何人接收，请勿在敏感场景使用。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "隐私、权限和本地数据安全吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "应用仅在用到对应功能时申请所需权限，可随时在系统设置中关闭。截至目前 RadioChat 只是本地工具程序，没有开发者服务器；消息、联系人、台站、短语与设置默认只保存在本机，卸载或清理存储会删除本机数据。使用 APRS-IS 网关、在线地图或星历更新时会直接连接对应第三方服务。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "刷第三方固件、连接设备和日常使用时还要注意什么？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "使用支持 KISS 的第三方固件或外置 TNC 时，请遵守设备厂商与固件许可，并了解刷机、射频串扰、USB 断线或蓝牙发射掉线风险。驾车或步行时请勿分心操作手机；本应用不适用于应急救援或生命安全保障。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <script>
       /* 首帧前落主题与语言，避免刷新闪烁 */
       (function () {
@@ -342,7 +497,7 @@
                   title="RadioChat 移动端演示页"
                   data-i18n="demo.iframe.mobile.title"
                   data-i18n-attr="title"
-                  src="demo/index.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261222b"
+                  src="demo/index.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261222c"
                   scrolling="no"
                   tabindex="-1"
                 ></iframe>
@@ -387,7 +542,7 @@
                       title="RadioChat 桌面端演示页"
                       data-i18n="demo.iframe.desktop.title"
                       data-i18n-attr="title"
-                      src="demo/desktop.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261222b"
+                      src="demo/desktop.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261222c"
                       scrolling="no"
                       tabindex="-1"
                     ></iframe>
@@ -626,8 +781,8 @@
       </div>
     </footer>
 
-    <script src="js/site-i18n.js?v=20261222b"></script>
-    <script src="js/demo-events.js?v=20261222b"></script>
-    <script src="js/site.js?v=20261222b"></script>
+    <script src="js/site-i18n.js?v=20261222c"></script>
+    <script src="js/demo-events.js?v=20261222c"></script>
+    <script src="js/site.js?v=20261222c"></script>
   </body>
 </html>

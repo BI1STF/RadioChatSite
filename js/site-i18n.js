@@ -7,8 +7,8 @@
 (function (global) {
   var STRINGS = {
     "zh-Hans": {
-      "meta.title": "RadioChat · 让每一台对讲机成为智能终端",
-      "meta.description": "RadioChat 是面向业余无线电玩家的本地通信新玩具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪与桌面端远程界面。",
+      "meta.title": "RadioChat · 业余无线电 APRS 与对讲机智能终端",
+      "meta.description": "RadioChat 是面向业余无线电玩家的本地通信工具，支持 APRS 文字与位置、智能信标、离线地图、卫星过境追踪、KISS TNC 音频/蓝牙连接与桌面端远程界面，无需云端服务。",
 
       "nav.features": "核心功能",
       "nav.demo": "在线演示",
@@ -167,8 +167,8 @@
     },
 
     "en": {
-      "meta.title": "RadioChat · Turn Every Radio into a Smart Terminal",
-      "meta.description": "RadioChat is a local-first new toy for amateur radio operators, with APRS messaging and positions, SmartBeaconing, offline maps, satellite pass tracking and a desktop remote UI.",
+      "meta.title": "RadioChat · APRS & Smart Terminal for Amateur Radio",
+      "meta.description": "RadioChat is a local-first communication tool for amateur radio operators, with APRS messaging and positions, SmartBeaconing, offline maps, satellite pass tracking, KISS TNC audio/Bluetooth links and a desktop remote UI.",
 
       "nav.features": "Features",
       "nav.demo": "Live Demo",
@@ -372,6 +372,19 @@
     }
     var metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute("content", t("meta.description"));
+    var titleText = t("meta.title");
+    var descText = t("meta.description");
+    var metaPairs = [
+      ['meta[property="og:title"]', titleText],
+      ['meta[property="og:description"]', descText],
+      ['meta[name="twitter:title"]', titleText],
+      ['meta[name="twitter:description"]', descText],
+      ['meta[property="og:locale"]', current === "en" ? "en_US" : "zh_CN"]
+    ];
+    metaPairs.forEach(function (pair) {
+      var node = document.querySelector(pair[0]);
+      if (node) node.setAttribute("content", pair[1]);
+    });
   }
 
   function setLanguage(lang, opts) {

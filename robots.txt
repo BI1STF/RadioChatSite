@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bi1stf.github.io/RadioChatSite/sitemap.xml

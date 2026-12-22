@@ -650,6 +650,11 @@
       var regexInvalid = false;
       var alwaysRaw = false;
       var expandedIds = {};
+      var SIGNAL_BATCH_SIZE = 40;
+      var visibleCache = [];
+      var renderedCount = 0;
+      var itemsById = {};
+      var moreObserver = null;
       var wrap = U.el("div", { class: "rc-scrollpad" });
       var body = U.el("div");
       U.append(wrap, [body]);
@@ -722,8 +727,14 @@
       toolbar.appendChild(filterRow);
 
       var list = U.el("div", { class: "signal-list" });
+      var listMore = U.el("button", {
+        class: "signal-more",
+        type: "button",
+        text: RC.i18n.t("signalLog.loadMore"),
+        hidden: "hidden"
+      });
       var empty = U.el("div", { class: "signal-empty" });
-      U.append(body, [search, toolbar, list, empty]);
+      U.append(body, [search, toolbar, list, listMore, empty]);
 
       function kindLabelFor(kind) {
         return RC.i18n.t("signalLog.kind." + (kind || "unknown"));
@@ -844,10 +855,19 @@
 
       function syncRaw(item, record) {
         var rawEl = item.querySelector(".signal-raw");
+        var routeEl = item.querySelector(".signal-route");
+        var summaryEl = item.querySelector(".signal-summary");
         var btn = item.querySelector(".signal-expand");
-        var open = isExpanded(record);
+        var hasRaw = !!(record.raw || "");
+        var open = hasRaw && isExpanded(record);
+        if (open && rawEl.getAttribute("data-filled") !== "1") {
+          rawEl.innerHTML = colorizeRaw(record.raw || "");
+          rawEl.setAttribute("data-filled", "1");
+        }
         rawEl.hidden = !open;
-        btn.hidden = alwaysRaw || !(record.raw || "");
+        routeEl.hidden = open || !routeEl.textContent;
+        summaryEl.hidden = open;
+        btn.hidden = alwaysRaw || !hasRaw;
         btn.classList.toggle("is-open", open && !alwaysRaw);
         btn.setAttribute("aria-expanded", String(!!open));
         var label = RC.i18n.t(open ? "signalLog.collapse" : "signalLog.expand");
@@ -855,16 +875,19 @@
         btn.title = label;
       }
 
+      function syncAllRaw() {
+        for (var i = 0; i < list.children.length; i += 1) {
+          var item = list.children[i];
+          if (item.__record) syncRaw(item, item.__record);
+        }
+      }
+
       function findRecord(id) {
         return records.filter(function (record) { return record.id === id; })[0] || null;
       }
 
       function findItem(id) {
-        var nodes = list.querySelectorAll(".signal-item");
-        for (var i = 0; i < nodes.length; i += 1) {
-          if (nodes[i].getAttribute("data-id") === id) return nodes[i];
-        }
-        return null;
+        return itemsById[id] || null;
       }
 
       function toggleExpanded(record) {
@@ -932,8 +955,7 @@
         routeEl.textContent = routeParts.join("  ·  ");
         routeEl.hidden = routeParts.length === 0;
 
-        var rawEl = item.querySelector(".signal-raw");
-        rawEl.innerHTML = colorizeRaw(record.raw || "");
+        item.__record = record;
         var expandBtn = item.querySelector(".signal-expand");
         expandBtn.addEventListener("click", function (e) {
           e.stopPropagation();
@@ -1034,10 +1056,48 @@
         });
       }
 
+      function appendNextPage() {
+        if (renderedCount >= visibleCache.length) {
+          listMore.hidden = true;
+          return;
+        }
+        var end = Math.min(renderedCount + SIGNAL_BATCH_SIZE, visibleCache.length);
+        var fragment = document.createDocumentFragment();
+        for (; renderedCount < end; renderedCount += 1) {
+          var record = visibleCache[renderedCount];
+          var item = makeItem(record);
+          itemsById[record.id] = item;
+          fragment.appendChild(item);
+        }
+        list.appendChild(fragment);
+        var hasMore = renderedCount < visibleCache.length;
+        listMore.hidden = !hasMore;
+        if (hasMore && moreObserver) {
+          moreObserver.unobserve(listMore);
+          moreObserver.observe(listMore);
+        }
+      }
+
+      listMore.addEventListener("click", appendNextPage);
+      if (typeof IntersectionObserver === "function") {
+        moreObserver = new IntersectionObserver(function (entries) {
+          for (var i = 0; i < entries.length; i += 1) {
+            if (entries[i].isIntersecting) {
+              appendNextPage();
+              break;
+            }
+          }
+        }, { rootMargin: "320px 0px" });
+        moreObserver.observe(listMore);
+      }
+
       function renderList() {
         var visible = visibleRecords();
+        visibleCache = visible;
+        renderedCount = 0;
+        itemsById = {};
         list.innerHTML = "";
-        visible.forEach(function (record) { list.appendChild(makeItem(record)); });
+        appendNextPage();
         empty.textContent = regexInvalid
           ? RC.i18n.t("signalLog.search.regex.invalid")
           : RC.i18n.t(records.length
@@ -1051,9 +1111,12 @@
         var registryReady = RC.aprsDevices
           ? RC.aprsDevices.loadOnce(ctx.bridge)
           : Promise.resolve(null);
-        Promise.all([ctx.bridge.call("signal.list", { limit: 1000 }), registryReady])
+        var configReady = ctx.bridge.call("config.get").catch(function () { return null; });
+        Promise.all([ctx.bridge.call("signal.list", { limit: 1000 }), registryReady, configReady])
           .then(function (results) {
           var res = results[0];
+          var cfg = results[2];
+          if (cfg) applyAlwaysRaw(cfg.signalRawAlways === true);
           records = (res && res.items) || [];
           renderList();
         }).catch(function (err) {
@@ -1084,11 +1147,26 @@
         });
       }
 
-      function toggleAlwaysRaw() {
-        alwaysRaw = !alwaysRaw;
+      function scheduleRenderListOrRender() {
+        renderList();
+      }
+
+      function applyAlwaysRaw(value) {
+        alwaysRaw = !!value;
         if (activeSignalLog) activeSignalLog.alwaysRaw = alwaysRaw;
         RC.shell.updateNav();
-        renderList();
+      }
+
+      function toggleAlwaysRaw() {
+        var next = !alwaysRaw;
+        applyAlwaysRaw(next);
+        syncAllRaw();
+        ctx.bridge.call("config.set", { values: { signalRawAlways: next } })
+          .catch(function (err) {
+            applyAlwaysRaw(!next);
+            syncAllRaw();
+            ctx.toast((err && (err.message || err.code)) || RC.i18n.t("signalLog.load_failed"));
+          });
       }
 
       var off = ctx.bridge.on("signal.onRecord", function (payload) {
@@ -1099,14 +1177,47 @@
           records = records.map(function (item) {
             return item.id === record.id ? record : item;
           });
-          renderList();
+          var nowMatches = matches(record);
+          var item = itemsById[record.id];
+          if (item) {
+            if (nowMatches) {
+              var nextItem = makeItem(record);
+              itemsById[record.id] = nextItem;
+              if (item.parentNode) item.parentNode.replaceChild(nextItem, item);
+            } else {
+              item.remove();
+              delete itemsById[record.id];
+            }
+          }
+          var visibleIndex = -1;
+          for (var vi = 0; vi < visibleCache.length; vi += 1) {
+            if (visibleCache[vi].id === record.id) { visibleIndex = vi; break; }
+          }
+          if (visibleIndex >= 0 && !nowMatches) {
+            visibleCache.splice(visibleIndex, 1);
+          } else if (visibleIndex >= 0) {
+            visibleCache[visibleIndex] = record;
+          } else if (nowMatches) {
+            scheduleRenderListOrRender();
+            return;
+          }
+          updateCount();
           return;
         }
         records.unshift(record);
         if (records.length > 1000) records.length = 1000;
         // 只插入匹配当前筛选的记录，保留其他条目的展开状态与滚动位置
         if (matches(record)) {
-          list.insertBefore(makeItem(record), list.firstChild);
+          var newItem = makeItem(record);
+          itemsById[record.id] = newItem;
+          list.insertBefore(newItem, list.firstChild);
+          visibleCache.unshift(record);
+          renderedCount += 1;
+          listMore.hidden = renderedCount >= visibleCache.length;
+          if (!listMore.hidden && moreObserver) {
+            moreObserver.unobserve(listMore);
+            moreObserver.observe(listMore);
+          }
           empty.style.display = "none";
         }
         updateCount();
@@ -1125,6 +1236,7 @@
         onResume: function () { load(); },
         onLeave: function () {
           if (off) off();
+          if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
           activeSignalLog = null;
         }
       };

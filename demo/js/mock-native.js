@@ -61,6 +61,7 @@
     aprsIsPort: 14580,
     aprsIsTls: false,
     onlineRangeHours: 3,
+    signalRawAlways: false,
     sendPositionOnline: true,
     receiveOnline: true,
     igateEnabled: false,

@@ -12,8 +12,8 @@
 
   var NORMAL_SIZE = 22;
   var SELECTED_SIZE = 26;
-  var LABEL_DX = 15;
-  var LABEL_DY = -14;
+  var LABEL_DX = 15;    // 图标右缘外 4px（22px 图标半宽 11px）
+  var LABEL_DY = 3;     // 10px 字体基线下移约 3px，使呼号在图标正右方垂直居中
   var DEFAULT_ACCENT = "#2563eb";
 
   function stationSize(selected) {

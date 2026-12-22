@@ -160,6 +160,8 @@ REQUIRED_FILES=(
   "demo/js/satellite-ephemeris.js"
   "demo/vendor/satellite.min.js"
   "assets/app-icon.png"
+  "robots.txt"
+  "sitemap.xml"
 )
 for file in "${REQUIRED_FILES[@]}"; do
   [[ -f "$DEST_ABS/$file" ]] || die "迁移校验失败，缺少文件：$DEST_ABS/$file"

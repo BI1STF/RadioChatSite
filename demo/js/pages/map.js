@@ -2026,8 +2026,8 @@
           el.className = "map-online-label" +
             (selected && selected.callsign === station.callsign ? " is-selected" : "");
           el.textContent = station.callsign || "";
-          // 与网格/栅格一致：呼号位于图标右上方，始终显示
-          var marker = new onlineLib.Marker({ element: el, anchor: "top-left", offset: [15, -24] })
+          // 与网格/栅格一致：呼号位于图标正右方并垂直居中，始终显示
+          var marker = new onlineLib.Marker({ element: el, anchor: "left", offset: [15, 0] })
             .setLngLat([point.lon, point.lat])
             .addTo(onlineMap);
           onlineMarkers.push(marker);
