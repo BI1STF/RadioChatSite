@@ -138,6 +138,9 @@
       "download.pc.name": "桌面端",
       "download.pc.meta": "PC 浏览器远程界面 · 敬请期待",
       "download.soon": "敬请期待",
+      "download.firmware.title": "配套固件",
+      "download.firmware.desc": "配合 RadioChat 使用的定制 TNC 固件（泉盛 UV-K5 系列），刷机与版本说明请查看 GitHub 仓库。",
+      "download.firmware.action": "查看固件仓库",
 
       "faq.eyebrow": "FAQ",
       "faq.title": "使用前必读",
@@ -298,6 +301,9 @@
       "download.pc.name": "Desktop",
       "download.pc.meta": "PC browser remote UI · Coming soon",
       "download.soon": "Coming soon",
+      "download.firmware.title": "Companion firmware",
+      "download.firmware.desc": "Custom TNC firmware for use with RadioChat (Quansheng UV-K5 series). See the GitHub repository for flashing and version notes.",
+      "download.firmware.action": "View firmware repository",
 
       "faq.eyebrow": "FAQ",
       "faq.title": "Read before you transmit",

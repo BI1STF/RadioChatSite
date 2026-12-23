@@ -10434,6 +10434,7 @@
   padding: 5px 9px;
   box-shadow: var(--rc-shadow-1);
   -webkit-touch-callout: none;
+  cursor: pointer;
 }
 
 .signal-item-head {
@@ -10505,6 +10506,11 @@
 .signal-kind.is-rcframe {
   background: rgba(128, 128, 128, 0.14);
   color: var(--rc-text-3);
+}
+
+.signal-kind.is-mice {
+  background: rgba(242, 185, 12, 0.18);
+  color: #8a6100;
 }
 
 .signal-relayed {
@@ -10640,35 +10646,6 @@
 
 [data-theme="dark"] .signal-raw .raw-hex {
   color: #5eead4;
-}
-
-.signal-expand {
-  border: none;
-  background: none;
-  padding: 0;
-  margin: -3px -2px -3px 2px;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--rc-text-3);
-  cursor: pointer;
-}
-
-.signal-expand[hidden] {
-  display: none;
-}
-
-.signal-triangle {
-  display: inline-block;
-  font-size: 11px;
-  line-height: 1;
-  transition: transform 0.15s var(--rc-ease);
-}
-
-.signal-expand.is-open .signal-triangle {
-  transform: rotate(90deg);
 }
 
 .signal-more {

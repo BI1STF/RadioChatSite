@@ -128,7 +128,6 @@
     "位置 39.9227, 116.5118 · QTH 朝阳大悦城": "Position 39.9227, 116.5118 · QTH Chaoyang Joy City",
     "位置 39.9227, 116.5118 · Mic-E 位置": "Position 39.9227, 116.5118 · Mic-E position",
     "位置 39.9410, 116.5060 · Hiking": "Position 39.9410, 116.5060 · Hiking",
-    "中继转发 → BI1STF-7*,WIDE2-1 · 位置 39.9410, 116.5060 · Hiking": "Relayed → BI1STF-7*,WIDE2-1 · Position 39.9410, 116.5060 · Hiking",
     "状态：中继台链路正常": "Status: repeater link OK",
     "控制：RC1 R 反馈": "Control: RC1 R reaction",
     "名片：阿杰（BI1STF）": "Card: Ajie (BI1STF)",
@@ -177,7 +176,6 @@
     "北京朝阳 · 12–16 级": "Beijing Chaoyang · z12–16"
   };
   var FIXTURE_EN_FRAGMENTS = {
-    "中继转发 → ": "Relayed → ",
     "状态：": "Status: ",
     "控制：": "Control: ",
     "名片：": "Card: ",
@@ -1186,7 +1184,7 @@
       from: "BI1STF-5",
       to: "APRS",
       path: "BI1STF-7*,WIDE2-1",
-      summary: "中继转发 → BI1STF-7*,WIDE2-1 · 位置 39.9410, 116.5060 · Hiking",
+      summary: "位置 39.9410, 116.5060 · Hiking",
       raw: "BI1STF-5>APRS,BI1STF-7*,WIDE2-1:!3956.46N/11630.36E>Hiking",
       relayed: true
     },
@@ -2507,6 +2505,38 @@
       authorizedAt: region.authorizedAt,
       levels: region.levels
     };
+  }
+
+  function offlineSameLayers(a, b) {
+    var left = (a || []).slice().sort();
+    var right = (b || []).slice().sort();
+    return left.length === right.length && left.every(function (item, index) {
+      return item === right[index];
+    });
+  }
+
+  function offlineSameBBox(a, b) {
+    return !!a && !!b &&
+      Math.abs(a.west - b.west) < 1e-9 && Math.abs(a.south - b.south) < 1e-9 &&
+      Math.abs(a.east - b.east) < 1e-9 && Math.abs(a.north - b.north) < 1e-9;
+  }
+
+  /** 同一范围重新下载时复用已有区域，避免重复记录；优先运行/排队，其次进度最多 */
+  function offlineFindReusable(provider, regionCode, bbox, minZoom, maxZoom, layers) {
+    var matches = offlineRegions.filter(function (region) {
+      if (region.provider !== provider || region.minZoom !== minZoom || region.maxZoom !== maxZoom) return false;
+      if (!offlineSameLayers(region.layers, layers)) return false;
+      if (regionCode) return region.regionCode === regionCode;
+      return !region.regionCode && offlineSameBBox(region.bbox, bbox);
+    });
+    matches.sort(function (a, b) {
+      var aActive = a.status === "running" || a.status === "queued";
+      var bActive = b.status === "running" || b.status === "queued";
+      if (aActive !== bActive) return aActive ? -1 : 1;
+      if ((b.done || 0) !== (a.done || 0)) return (b.done || 0) - (a.done || 0);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    return matches[0] || null;
   }
 
   function offlineQuotaPayload(provider) {
@@ -4557,6 +4587,23 @@
       }
       var layers = providerLayers(provider, params.layers);
       var bbox = params.bbox || offlineRegionBBox(params.regionCode);
+      var regionCode = params.regionCode || "";
+      var existing = offlineFindReusable(provider, regionCode, bbox, params.minZoom, params.maxZoom, layers);
+      if (existing) {
+        if (existing.status !== "running" && existing.status !== "queued" &&
+            existing.status !== "completed") {
+          existing.status = "queued";
+          offlinePump();
+        }
+        return {
+          regionId: existing.id,
+          provider: provider,
+          tiles: existing.tiles,
+          bytes: estimate.bytes,
+          queued: existing.status === "queued",
+          reused: true
+        };
+      }
       var perLevel = {};
       for (var z = params.minZoom; z <= params.maxZoom; z++) {
         perLevel[z] = offlineTilesPerLayer(bbox, z, z) * layers.length;
@@ -4564,8 +4611,9 @@
       var tiles = 0;
       Object.keys(perLevel).forEach(function (key) { tiles += perLevel[key]; });
       var region = {
-        id: "demo-" + Date.now(),
+        id: "demo-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
         provider: provider,
+        regionCode: regionCode || null,
         name: params.regionName || "",
         bbox: bbox,
         minZoom: params.minZoom,
@@ -4983,7 +5031,7 @@
         {
           source: "tx", kind: "position", from: "BI1STF-7", to: "APRS",
           path: "BI1STF-7*,WIDE2-1",
-          summary: "中继转发 → BI1STF-7*,WIDE2-1 · 位置 22.3117, 114.1717 · Hiking",
+          summary: "位置 22.3117, 114.1717 · Hiking",
           raw: "BI1STF-7>APRS,BI1STF-7*,WIDE2-1:!3957.48N/11628.32E>Hiking",
           relayed: true
         },

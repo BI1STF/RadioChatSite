@@ -50,7 +50,7 @@
   var signalRegexMode = false;
   var signalRegexInvalid = false;
   var signalAlwaysRaw = false;
-  var signalExpanded = {};
+  var signalRawOverrides = {};
   var signalView = null;
   var signalListObserver = null;
   var SIGNAL_FILTER_TAGS = ["tx", "rx", "rf", "aprsIs", "text", "position", "status", "relay", "micE", "other"];
@@ -64,7 +64,14 @@
   var trackedNorad = null;
   var trackData = null;
   var mapQuota = null;
-  var trackState = null;
+  var trackItems = {};
+  var trackRange = "12h";
+  var trackStyle = "fadeDots";
+  var trackColors = {};
+  var TRACK_RANGES = ["1h", "4h", "12h", "24h", "3d"];
+  var TRACK_STYLES = ["line", "arrows", "dots", "fade", "fadeDots"];
+  var TRACK_PALETTE = ["#e5484d", "#f76b15", "#f2b90c", "#46a758", "#12a594",
+    "#0091ff", "#6e56cf", "#d6409f", "#8d6e63", "#5c7cfa", "#0ca678", "#d9480f"];
   var chatTarget = "ALL";
   var chatBase = "";
   var chatDevices = [];
@@ -79,6 +86,8 @@
   var tileProvider = "";
   var desktopOfflineProvider = null;
   var offlinePageData = null;
+  var offlineNationEstimate = null;
+  var offlineNationEstimatePending = "";
   var desktopCustomExpanded = {};
   var aprsServerPreset = null;
   var mapSel = { province: "", city: "", district: "", min: 12, max: 14 };
@@ -131,6 +140,9 @@
   var mapLabelsVisible = false;
   var ONLINE_RANGES = [1, 3, 5, 12, 24];
   var tileNodes = {};
+  var tileStats = { hits: 0, misses: 0, active: false, epoch: 0 };
+  var tileStatsBase = { hits: 0, misses: 0 };
+  var tileStatsHideTimer = null;
 
   var el = {};
 
@@ -560,6 +572,23 @@
     return "audio";
   }
 
+  /** 设置首页「设备与音频」摘要：优先显示 APRS 连接方式（与移动端一致），音频线才显示音频连接模式 */
+  function desktopDeviceSummary() {
+    var mode = currentLinkMode();
+    if (mode === "gateway") return t("settings.link.transport.gateway");
+    if (mode === "quanshengBle") return t("settings.link.brand.quansheng");
+    if (mode === "kiss") {
+      var transport = (kiss && kiss.config && kiss.config.kissTransport) ||
+        (config && config.kissTransport) || "usb";
+      var key = transport === "usb" ? "usb"
+        : transport === "bluetoothClassic" ? "btClassic" : "ble";
+      return t("settings.link.mode." + key);
+    }
+    var conn = (config && config.connectionMode) ||
+      (route && route.connectionMode) || "wired";
+    return t("connection_mode." + conn);
+  }
+
   function audioLinkAvailable() {
     return currentLinkMode() === "audio";
   }
@@ -790,7 +819,7 @@
       followMapSelf(previousMe, me);
       renderStations();
       renderMap();
-      if (trackState) scheduleTrackReload();
+      if (Object.keys(trackItems).length) scheduleTrackReload();
       el.pageMeta.textContent = metaFor(view);
     }).catch(function () {});
   }
@@ -866,6 +895,7 @@
       RC.bridge.call("map.cache.quota").catch(function () { return null; })
     ]).then(function (result) {
       config = result[0];
+      loadTrackColorsFromConfig();
       syncLinkModeAttr();
       updateBrandCall();
       syncImageEntry();
@@ -883,6 +913,7 @@
       mapQuota = result[9];
       renderMap();
       renderSettingsRoot();
+      if (view === "map") renderStations();
       if (settingsPath !== "root") renderSettingsSub(settingsPath);
     }).catch(function () {});
   }
@@ -1262,19 +1293,65 @@
     updateTileStats();
   }
 
-  function updateTileStats() {
+  function demoMockTileCounts() {
     var mock = RC.mockNative;
-    if (!mock || typeof mock.tileStats !== "function") {
-      el.tileStats.textContent = "—";
-      return;
+    if (!mock || typeof mock.tileStats !== "function") return null;
+    var stats = mock.tileStats() || {};
+    return { hits: stats.hits || 0, misses: stats.misses || 0 };
+  }
+
+  function tileStatsAvailable() {
+    return desktopResolveMapMode() !== "grid";
+  }
+
+  function hideTileStats() {
+    if (tileStatsHideTimer) {
+      clearTimeout(tileStatsHideTimer);
+      tileStatsHideTimer = null;
     }
-    var stats = mock.tileStats();
-    el.tileStats.textContent = t("desktop.map.tiles", { hit: stats.hits, fresh: stats.misses });
+    tileStats.active = false;
+    if (el.tileStats) el.tileStats.hidden = true;
+  }
+
+  function scheduleTileStatsHide() {
+    if (tileStatsHideTimer) clearTimeout(tileStatsHideTimer);
+    tileStatsHideTimer = setTimeout(function () {
+      tileStatsHideTimer = null;
+      tileStats.active = false;
+      if (el.tileStats) el.tileStats.hidden = true;
+    }, 1800);
+  }
+
+  /** 本地拖动/缩放开始：清空上一次计数并临时显示瓦片「缓存 / 新取」chip */
+  function beginTileStatsInteraction(reset) {
+    if (!el.tileStats || !tileStatsAvailable()) return;
+    if (reset || !tileStats.active) {
+      tileStats.active = true;
+      tileStats.epoch += 1;
+      tileStats.hits = 0;
+      tileStats.misses = 0;
+      var base = demoMockTileCounts();
+      tileStatsBase = base || { hits: 0, misses: 0 };
+    }
+    el.tileStats.hidden = false;
+    el.tileStats.textContent = t("desktop.map.tiles", { hit: tileStats.hits, fresh: tileStats.misses });
+    scheduleTileStatsHide();
+  }
+
+  function updateTileStats() {
+    if (!el.tileStats || !tileStats.active) return;
+    var counts = demoMockTileCounts();
+    if (counts) {
+      tileStats.hits = Math.max(0, counts.hits - tileStatsBase.hits);
+      tileStats.misses = Math.max(0, counts.misses - tileStatsBase.misses);
+      el.tileStats.textContent = t("desktop.map.tiles", { hit: tileStats.hits, fresh: tileStats.misses });
+    }
+    scheduleTileStatsHide();
   }
 
   function updateMapCount() {
     if (!el.mapCount) return;
-    el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + (trackState ? " · " + trackState.callsign : "");
+    el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + trackMetaSuffix();
   }
 
   function zoomText() {
@@ -1366,6 +1443,7 @@
 
   function recenterMap() {
     if (!me || !isFinite(me.latitude) || !isFinite(me.longitude)) return;
+    beginTileStatsInteraction(true);
     cancelZoomAnim();
     zoomAnchor = null;
     mapCenter = { lat: me.latitude, lon: me.longitude };
@@ -1588,11 +1666,12 @@
 
     if (!tiandituOn) {
       // 天地图关闭或用户切到网格：不请求瓦片，仅显示经纬网格概览
+      hideTileStats();
       renderDots(originX, originY, z);
       drawTrack(originX, originY, z);
-      el.mapClearTrack.hidden = !trackState;
+      el.mapClearTrack.hidden = !Object.keys(trackItems).length;
       el.mapZoomChip.textContent = zoomText();
-      el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + (trackState ? " · " + trackState.callsign : "");
+      el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + trackMetaSuffix();
       updateTileStats();
       updateScaleBar();
       updateMapRecenter();
@@ -1648,9 +1727,9 @@
 
     renderDots(originX, originY, z);
     drawTrack(originX, originY, z);
-    el.mapClearTrack.hidden = !trackState;
+    el.mapClearTrack.hidden = !Object.keys(trackItems).length;
     el.mapZoomChip.textContent = zoomText();
-    el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + (trackState ? " · " + trackState.callsign : "");
+    el.mapCount.textContent = t("desktop.meta.stations", { n: visibleMapStations().length }) + trackMetaSuffix();
     updateTileStats();
     updateScaleBar();
     updateMapRecenter();
@@ -1791,42 +1870,252 @@
     });
   }
 
-  function drawTrack(originX, originY, z) {
-    clear(el.trackLayer);
-    if (!trackState || !trackState.points || !trackState.points.length) return;
-    var points = trackState.points.map(function (point) {
-      var dp = desktopToDisplay(point.lat, point.lon);
-      var p = project(dp.lat, dp.lon, z);
-      return (p.x - originX).toFixed(1) + "," + (p.y - originY).toFixed(1);
-    });
-    var line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    line.setAttribute("class", "desk-track-line");
-    line.setAttribute("points", points.join(" "));
-    el.trackLayer.appendChild(line);
+  function hashTrackHue(text) {
+    var h = 0;
+    for (var i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 360;
+    return h;
   }
 
-  function loadStationTrack(callsign, silent) {
-    return RC.bridge.call("station.track", { callsign: callsign, rangeHours: 12 }).then(function (result) {
-      if (silent && (!trackState || trackState.callsign !== callsign)) return;
-      trackState = { callsign: callsign, points: result.points || [] };
-      renderMap();
-      if (!silent) {
-        toast(t("desktop.map.trackShown", { callsign: callsign, n: trackState.points.length }));
+  function trackRangeHours() {
+    return { "1h": 1, "4h": 4, "12h": 12, "24h": 24, "3d": 72 }[trackRange] || 12;
+  }
+
+  function trackColorOf(callsign) {
+    return trackColors[callsign] ||
+      TRACK_PALETTE[hashTrackHue(String(callsign || "")) % TRACK_PALETTE.length];
+  }
+
+  function loadTrackColorsFromConfig() {
+    if (!config || typeof config.trackColors !== "string" || !config.trackColors) return;
+    try {
+      var stored = JSON.parse(config.trackColors);
+      if (stored && typeof stored === "object") trackColors = stored;
+    } catch (e) { /* 忽略损坏的轨迹颜色配置 */ }
+  }
+
+  function persistTrackColors() {
+    var raw = JSON.stringify(trackColors);
+    if (config) config.trackColors = raw;
+    RC.bridge.call("config.set", { values: { trackColors: raw } }).catch(function () {});
+  }
+
+  function trackMetaSuffix() {
+    var ids = Object.keys(trackItems);
+    if (!ids.length) return "";
+    return " · " + (ids.length === 1 ? ids[0] : t("map.track.title") + " " + ids.length);
+  }
+
+
+  /** 在折线上按固定间距取箭头位置（含末端），避免 SVG marker 在拐点处偏移 */
+  function trackArrowPoints(points) {
+    if (points.length < 2) return [];
+    var spacing = 56;
+    var arrows = [];
+    var carry = 0;
+    for (var i = 1; i < points.length; i++) {
+      var a = points[i - 1];
+      var b = points[i];
+      var dx = b.x - a.x;
+      var dy = b.y - a.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 0.001) continue;
+      var angle = Math.atan2(dy, dx);
+      var pos = spacing - carry;
+      while (pos <= len) {
+        arrows.push({
+          x: a.x + dx * (pos / len),
+          y: a.y + dy * (pos / len),
+          angle: angle
+        });
+        pos += spacing;
+      }
+      carry = (carry + len) % spacing;
+    }
+    var last = arrows[arrows.length - 1];
+    var end = points[points.length - 1];
+    if (!last || Math.hypot(last.x - end.x, last.y - end.y) > 12) {
+      var prev = points[points.length - 2];
+      arrows.push({
+        x: end.x,
+        y: end.y,
+        angle: Math.atan2(end.y - prev.y, end.x - prev.x)
+      });
+    }
+    return arrows;
+  }
+
+  function drawTrack(originX, originY, z) {
+    clear(el.trackLayer);
+    var ids = Object.keys(trackItems);
+    if (!ids.length) return;
+    var ns = "http://www.w3.org/2000/svg";
+    ids.forEach(function (callsign, index) {
+      var item = trackItems[callsign];
+      var points = (item.points || []).map(function (point) {
+        var dp = desktopToDisplay(point.lat, point.lon);
+        var p = project(dp.lat, dp.lon, z);
+        return { x: p.x - originX, y: p.y - originY };
+      }).filter(function (point) {
+        return isFinite(point.x) && isFinite(point.y);
+      });
+      if (points.length < 2) return;
+      var color = trackColorOf(callsign);
+      var style = trackStyle;
+      var stroke = color;
+      var opacity = style === "dots" ? 0.38 : style === "arrows" ? 0.35 : 0.85;
+
+      if (style === "fade" || style === "fadeDots") {
+        var gradId = "desk-track-grad-" + index;
+        var defs = document.createElementNS(ns, "defs");
+        var grad = document.createElementNS(ns, "linearGradient");
+        grad.setAttribute("id", gradId);
+        grad.setAttribute("gradientUnits", "userSpaceOnUse");
+        grad.setAttribute("x1", points[0].x.toFixed(1));
+        grad.setAttribute("y1", points[0].y.toFixed(1));
+        grad.setAttribute("x2", points[points.length - 1].x.toFixed(1));
+        grad.setAttribute("y2", points[points.length - 1].y.toFixed(1));
+        [
+          { offset: "0", opacity: "0.12" },
+          { offset: "1", opacity: "0.9" }
+        ].forEach(function (spec) {
+          var stop = document.createElementNS(ns, "stop");
+          stop.setAttribute("offset", spec.offset);
+          stop.setAttribute("stop-color", color);
+          stop.setAttribute("stop-opacity", spec.opacity);
+          grad.appendChild(stop);
+        });
+        defs.appendChild(grad);
+        el.trackLayer.appendChild(defs);
+        stroke = "url(#" + gradId + ")";
+        opacity = 1;
+      }
+
+      var pointText = points.map(function (point) {
+        return point.x.toFixed(1) + "," + point.y.toFixed(1);
+      }).join(" ");
+
+      // 线条本体：dots 为淡底线，fade/fadeDots 为渐变线
+      var line = document.createElementNS(ns, "polyline");
+      line.setAttribute("class", "desk-track-line");
+      line.setAttribute("points", pointText);
+      line.style.stroke = stroke;
+      line.style.fill = "none";
+      line.style.strokeWidth = "2px";
+      line.style.opacity = String(opacity);
+      line.style.strokeLinecap = "round";
+      line.style.strokeLinejoin = "round";
+      el.trackLayer.appendChild(line);
+
+      // 点线 / 渐隐点线：只在有位置信息的轨迹点画圆点（与移动端一致）
+      if (style === "dots" || style === "fadeDots") {
+        var lastDotX = null;
+        var lastDotY = null;
+        points.forEach(function (point, pointIndex) {
+          if (lastDotX != null && Math.abs(point.x - lastDotX) + Math.abs(point.y - lastDotY) < 9) return;
+          var dot = document.createElementNS(ns, "circle");
+          dot.setAttribute("class", "desk-track-dot");
+          dot.setAttribute("cx", point.x.toFixed(1));
+          dot.setAttribute("cy", point.y.toFixed(1));
+          dot.setAttribute("r", "2.2");
+          dot.style.fill = color;
+          dot.style.opacity = style === "fadeDots"
+            ? String((0.15 + 0.6 * (pointIndex / (points.length - 1))).toFixed(3))
+            : "0.55";
+          el.trackLayer.appendChild(dot);
+          lastDotX = point.x;
+          lastDotY = point.y;
+        });
+      }
+
+      if (style === "arrows") {
+        trackArrowPoints(points).forEach(function (arrow) {
+          var dx = Math.cos(arrow.angle);
+          var dy = Math.sin(arrow.angle);
+          var nx = -dy * 2.6;
+          var ny = dx * 2.6;
+          var tipX = arrow.x + dx * 5;
+          var tipY = arrow.y + dy * 5;
+          var baseX = arrow.x - dx * 3.4;
+          var baseY = arrow.y - dy * 3.4;
+          var head = document.createElementNS(ns, "polygon");
+          head.setAttribute("class", "desk-track-arrow");
+          head.setAttribute("points", [
+            tipX.toFixed(1) + "," + tipY.toFixed(1),
+            (baseX + nx).toFixed(1) + "," + (baseY + ny).toFixed(1),
+            (baseX - nx).toFixed(1) + "," + (baseY - ny).toFixed(1)
+          ].join(" "));
+          head.style.fill = color;
+          head.style.opacity = "0.92";
+          el.trackLayer.appendChild(head);
+        });
       }
     });
   }
 
-  function startStationTrack(callsign) {
-    loadStationTrack(callsign, false).catch(function (err) { toast(formErrorText(err)); });
+  var trackRefreshSeq = 0;
+
+  function loadTrackFor(callsign, silent) {
+    return RC.bridge.call("station.track", {
+      callsign: callsign, rangeHours: trackRangeHours(), limit: 2000
+    }).then(function (result) {
+      if (!trackItems[callsign]) return;
+      trackItems[callsign].points = (result && result.points) || [];
+      renderMap();
+      if (!silent) {
+        toast(t("desktop.map.trackShown", { callsign: callsign, n: trackItems[callsign].points.length }));
+      }
+    }).catch(function (err) {
+      if (!silent) toast(formErrorText(err));
+    });
+  }
+
+  function refreshTracks() {
+    var ids = Object.keys(trackItems);
+    if (!ids.length) {
+      trackRefreshSeq += 1;
+      renderMap();
+      return;
+    }
+    var seq = ++trackRefreshSeq;
+    Promise.all(ids.map(function (callsign) {
+      return RC.bridge.call("station.track", {
+        callsign: callsign, rangeHours: trackRangeHours(), limit: 2000
+      }).then(function (result) {
+        return { callsign: callsign, points: (result && result.points) || [] };
+      }).catch(function () { return null; });
+    })).then(function (results) {
+      if (seq !== trackRefreshSeq) return;
+      results.forEach(function (item) {
+        if (!item || !trackItems[item.callsign]) return;
+        trackItems[item.callsign].points = item.points;
+      });
+      renderMap();
+    });
+  }
+
+  function toggleTrack(callsign) {
+    if (trackItems[callsign]) {
+      delete trackItems[callsign];
+      renderStations();
+      renderMap();
+      return;
+    }
+    if (Object.keys(trackItems).length >= 5) {
+      toast(t("map.track.max"));
+      return;
+    }
+    trackItems[callsign] = { callsign: callsign, points: [] };
+    renderStations();
+    loadTrackFor(callsign, false);
   }
 
   var trackReloadTimer = null;
   function scheduleTrackReload() {
-    if (!trackState || !trackState.callsign || trackReloadTimer) return;
+    if (!Object.keys(trackItems).length || trackReloadTimer) return;
     trackReloadTimer = setTimeout(function () {
       trackReloadTimer = null;
-      if (!trackState || !trackState.callsign) return;
-      loadStationTrack(trackState.callsign, true).catch(function () {});
+      if (!Object.keys(trackItems).length) return;
+      refreshTracks();
     }, 300);
   }
 
@@ -1835,8 +2124,235 @@
       clearTimeout(trackReloadTimer);
       trackReloadTimer = null;
     }
-    trackState = null;
+    trackRefreshSeq += 1;
+    trackItems = {};
+    renderStations();
     renderMap();
+  }
+
+  /** 轨迹设置弹窗：范围 / 样式 / 颜色（对齐移动端台站详情与样式编辑） */
+  /** 轨迹样式 SVG 参考图（与地图实际样式一致，随当前选色实时更新） */
+  /** 在折线各段中点生成顺线方向的三角箭头，保证预览箭头位置与绘制一致 */
+  function trackPreviewArrowsSvg(points, color) {
+    return points.slice(1).map(function (b, index) {
+      var a = points[index];
+      var dx = b[0] - a[0];
+      var dy = b[1] - a[1];
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ux = dx / len;
+      var uy = dy / len;
+      var mx = (a[0] + b[0]) / 2;
+      var my = (a[1] + b[1]) / 2;
+      var tipX = mx + ux * 3.4;
+      var tipY = my + uy * 3.4;
+      var bx = mx - ux * 1.6;
+      var by = my - uy * 1.6;
+      var nx = -uy * 2.4;
+      var ny = ux * 2.4;
+      return '<path d="M' + tipX.toFixed(2) + ' ' + tipY.toFixed(2) +
+        ' L' + (bx + nx).toFixed(2) + ' ' + (by + ny).toFixed(2) +
+        ' L' + (bx - nx).toFixed(2) + ' ' + (by - ny).toFixed(2) +
+        ' Z" fill="' + color + '"/>';
+    }).join("");
+  }
+
+  function trackStylePreviewSvg(style, color, suffix) {
+    var c = /^#[0-9a-fA-F]{6}$/.test(String(color || "")) ? color : "#3b82f6";
+    var points = [[6, 30], [18, 14], [30, 28], [42, 12], [54, 26], [68, 14]];
+    var defs = "";
+    var attrs;
+    var extra = "";
+    var d = "M6 30 L18 14 L30 28 L42 12 L54 26 L68 14";
+    var dotsSvg = points.map(function (p, index) {
+      var opacity = style === "fadeDots"
+        ? (0.15 + 0.6 * (index / (points.length - 1))).toFixed(3)
+        : "0.55";
+      return '<circle class="desk-track-preview-dot" cx="' + p[0] + '" cy="' + p[1] +
+        '" r="2.2" fill="' + c + '" opacity="' + opacity + '"/>';
+    }).join("");
+    if (style === "dots") {
+      attrs = 'fill="none" stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity="0.35"';
+      extra = dotsSvg;
+    } else if (style === "fade" || style === "fadeDots") {
+      var gradId = "deskTrackPreviewGrad" + suffix;
+      defs = '<defs><linearGradient id="' + gradId + '" gradientUnits="userSpaceOnUse" x1="6" y1="30" x2="68" y2="14">' +
+        '<stop offset="0" stop-color="' + c + '" stop-opacity="0.15"/>' +
+        '<stop offset="1" stop-color="' + c + '" stop-opacity="0.95"/></linearGradient></defs>';
+      attrs = 'fill="none" stroke="url(#' + gradId + ')" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"';
+      if (style === "fadeDots") {
+        extra = dotsSvg;
+      }
+    } else if (style === "arrows") {
+      attrs = 'fill="none" stroke="' + c + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity="0.35"';
+      extra = trackPreviewArrowsSvg(points, c);
+    } else {
+      attrs = 'fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+    }
+    return '<svg class="desk-track-style-preview" viewBox="0 0 76 40" aria-hidden="true">' + defs +
+      '<path d="' + d + '" ' + attrs + '/>' + extra + '</svg>';
+  }
+
+  /** 轨迹设置弹窗：范围 / 样式参考卡 / 颜色快速色块（对齐移动端） */
+  function openTrackSettings(station) {
+    if (!station || !station.callsign) return;
+    var callsign = station.callsign;
+    var active = !!trackItems[callsign];
+    var draft = {
+      range: active ? trackRange : "off",
+      style: trackStyle,
+      color: trackColors[callsign] || "default"
+    };
+    var defaultColor = TRACK_PALETTE[hashTrackHue(callsign) % TRACK_PALETTE.length];
+    function draftColor() {
+      return draft.color === "default" ? defaultColor : draft.color;
+    }
+
+    el.formTitle.textContent = t("desktop.map.trackSettings") + " · " + callsign;
+    clear(el.formFields);
+    el.formError.textContent = "";
+    var submit = el.formCard.querySelector('button[type="submit"]');
+    if (submit) submit.textContent = t("desktop.form.save");
+    var modalActions = el.formCard.querySelector(".desk-modal-actions");
+    Array.prototype.forEach.call(modalActions.querySelectorAll(".desk-form-extra"), function (btn) {
+      btn.remove();
+    });
+
+    var root = node("div", "desk-track-settings-form");
+
+    // 时间范围：6 档快捷按钮
+    var rangeBlock = node("div", "desk-track-setting-block");
+    rangeBlock.appendChild(node("div", "desk-track-setting-title", t("map.track.range")));
+    var rangeRow = node("div", "desk-track-range-row");
+    var rangeButtons = {};
+    function paintRange() {
+      Object.keys(rangeButtons).forEach(function (key) {
+        rangeButtons[key].setAttribute("aria-pressed", String(key === draft.range));
+      });
+    }
+    [{ value: "off", label: t("map.track.off") }].concat(
+      TRACK_RANGES.map(function (range) { return { value: range, label: range }; })
+    ).forEach(function (opt) {
+      var btn = node("button", "desk-chip desk-track-choice", opt.label);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(opt.value === draft.range));
+      btn.addEventListener("click", function () {
+        draft.range = opt.value;
+        paintRange();
+      });
+      rangeButtons[opt.value] = btn;
+      rangeRow.appendChild(btn);
+    });
+    rangeBlock.appendChild(rangeRow);
+    root.appendChild(rangeBlock);
+
+    // 样式：带轨迹图案参考的选择卡
+    var styleBlock = node("div", "desk-track-setting-block");
+    styleBlock.appendChild(node("div", "desk-track-setting-title", t("map.track.style_title")));
+    var styleGrid = node("div", "desk-track-style-grid");
+    var styleCards = {};
+    function paintStyles() {
+      Object.keys(styleCards).forEach(function (style) {
+        var card = styleCards[style];
+        card.setAttribute("aria-pressed", String(style === draft.style));
+        card.querySelector(".desk-track-style-preview-host").innerHTML =
+          trackStylePreviewSvg(style, draftColor(), style);
+      });
+    }
+    TRACK_STYLES.forEach(function (style) {
+      var card = node("button", "desk-track-style-card");
+      card.type = "button";
+      card.setAttribute("aria-pressed", String(style === draft.style));
+      card.appendChild(node("div", "desk-track-style-preview-host"));
+      card.appendChild(node("span", "desk-track-style-name", t("map.track.style." + style)));
+      card.addEventListener("click", function () {
+        draft.style = style;
+        paintStyles();
+      });
+      styleCards[style] = card;
+      styleGrid.appendChild(card);
+    });
+    styleBlock.appendChild(styleGrid);
+    root.appendChild(styleBlock);
+
+    // 颜色：默认 + 调色板快速色块
+    var colorBlock = node("div", "desk-track-setting-block");
+    colorBlock.appendChild(node("div", "desk-track-setting-title", t("map.track.color")));
+    var colorGrid = node("div", "desk-track-color-grid");
+    var colorButtons = {};
+    function paintColors() {
+      Object.keys(colorButtons).forEach(function (key) {
+        colorButtons[key].setAttribute("aria-pressed", String(key === draft.color));
+      });
+    }
+    var defaultBtn = node("button", "desk-track-color-swatch is-default");
+    defaultBtn.type = "button";
+    defaultBtn.title = t("map.track.color.default") + " (" + defaultColor + ")";
+    defaultBtn.setAttribute("aria-label", defaultBtn.title);
+    var defaultDot = node("span", "desk-track-color-swatch-default");
+    defaultDot.style.background = "linear-gradient(135deg, " + defaultColor + " 0 50%, var(--desk-card-bg) 50% 100%)";
+    defaultBtn.appendChild(defaultDot);
+    defaultBtn.appendChild(node("span", "desk-track-color-swatch-label", t("map.track.color.default")));
+    defaultBtn.addEventListener("click", function () {
+      draft.color = "default";
+      paintColors();
+      paintStyles();
+    });
+    colorButtons["default"] = defaultBtn;
+    colorGrid.appendChild(defaultBtn);
+    TRACK_PALETTE.forEach(function (hex) {
+      var swatch = node("button", "desk-track-color-swatch");
+      swatch.type = "button";
+      swatch.title = hex;
+      swatch.setAttribute("aria-label", hex);
+      swatch.style.background = hex;
+      swatch.addEventListener("click", function () {
+        draft.color = hex;
+        paintColors();
+        paintStyles();
+      });
+      colorButtons[hex] = swatch;
+      colorGrid.appendChild(swatch);
+    });
+    colorBlock.appendChild(colorGrid);
+    root.appendChild(colorBlock);
+
+    paintRange();
+    paintStyles();
+    paintColors();
+
+    formSubmit = function () {
+      var range = draft.range;
+      if (range !== "off" && TRACK_RANGES.indexOf(range) < 0) {
+        return Promise.reject({ message: t("desktop.form.failed") });
+      }
+      var wasActive = !!trackItems[callsign];
+      if (range !== "off" && !wasActive && Object.keys(trackItems).length >= 5) {
+        return Promise.reject({ message: t("map.track.max") });
+      }
+      if (TRACK_STYLES.indexOf(draft.style) >= 0) trackStyle = draft.style;
+      if (draft.color && draft.color !== "default") trackColors[callsign] = draft.color;
+      else delete trackColors[callsign];
+      persistTrackColors();
+      if (range === "off") {
+        delete trackItems[callsign];
+        renderStations();
+        renderMap();
+        return Promise.resolve();
+      }
+      var rangeChanged = range !== trackRange;
+      if (rangeChanged) trackRange = range;
+      if (!wasActive) {
+        trackItems[callsign] = { callsign: callsign, points: [] };
+      }
+      renderStations();
+      renderMap();
+      if (rangeChanged) refreshTracks();
+      else if (!wasActive) loadTrackFor(callsign, false);
+      return Promise.resolve();
+    };
+
+    el.formFields.appendChild(root);
+    el.formModal.hidden = false;
   }
 
   // ---------------- 地图：平移与平滑缩放 ----------------
@@ -1966,6 +2482,7 @@
 
     var pointers = {};
     var dragging = false;
+    var dragMoved = false;
     var startX = 0;
     var startY = 0;
     var startCenter = null;
@@ -1992,6 +2509,7 @@
       } catch (err) { /* 合成事件或已释放的指针忽略捕获失败 */ }
       if (Object.keys(pointers).length === 2) {
         dragging = false;
+        dragMoved = false;
         var list = pointerList();
         pinchBase = distance(list[0], list[1]);
         pinchStartZoom = zoomTarget;
@@ -1999,6 +2517,7 @@
       }
       cancelZoomAnim();
       dragging = true;
+      dragMoved = false;
       startX = event.clientX;
       startY = event.clientY;
       ensureCenter();
@@ -2018,10 +2537,22 @@
         if (!pinchBase) return;
         var midX = (a.x + b.x) / 2;
         var midY = (a.y + b.y) / 2;
+        if (!dragMoved) {
+          dragMoved = true;
+          beginTileStatsInteraction(true);
+        } else {
+          beginTileStatsInteraction(false);
+        }
         zoomTo(pinchStartZoom + Math.log2(dist / pinchBase), midX, midY, false);
         return;
       }
       if (!dragging || !startCenter) return;
+      if (!dragMoved) {
+        dragMoved = true;
+        beginTileStatsInteraction(true);
+      } else {
+        beginTileStatsInteraction(false);
+      }
       var p = project(startCenter.lat, startCenter.lon, mapZoom);
       var next = unproject(p.x - (event.clientX - startX), p.y - (event.clientY - startY), mapZoom);
       var wgs = desktopFromDisplay(Math.max(-85, Math.min(85, next.lat)), next.lon);
@@ -2033,7 +2564,11 @@
       el.mapCanvas.addEventListener(name, function (event) {
         delete pointers[event.pointerId];
         if (Object.keys(pointers).length < 2) pinchBase = 0;
-        if (!Object.keys(pointers).length) dragging = false;
+        if (!Object.keys(pointers).length) {
+          dragging = false;
+          dragMoved = false;
+          if (tileStats.active) scheduleTileStatsHide();
+        }
       });
     });
 
@@ -2048,23 +2583,27 @@
       if (event.ctrlKey) step = -delta * 0.02; // 触控板捏合
       else if (Math.abs(delta) >= 40) step = delta < 0 ? 1 : -1; // 鼠标滚轮刻度：一格一级（带平滑动画）
       else step = -delta * 0.008; // 触控板轻扫：连续无极
+      beginTileStatsInteraction(false);
       zoomTo(Math.round((zoomTarget + step) * 100) / 100, event.clientX, event.clientY, false);
     }, { passive: false });
 
     // 双击平滑放大
     el.mapCanvas.addEventListener("dblclick", function (event) {
       event.preventDefault();
+      beginTileStatsInteraction(true);
       zoomTo(Math.round(zoomTarget) + 1, event.clientX, event.clientY, false);
     });
 
     el.zoomIn.addEventListener("click", function () {
       var rect = el.mapCanvas.getBoundingClientRect();
+      beginTileStatsInteraction(true);
       zoomTo(Math.round(zoomTarget) + 1, rect.left + el.mapCanvas.clientWidth / 2,
         rect.top + el.mapCanvas.clientHeight / 2, false);
     });
 
     el.zoomOut.addEventListener("click", function () {
       var rect = el.mapCanvas.getBoundingClientRect();
+      beginTileStatsInteraction(true);
       zoomTo(Math.round(zoomTarget) - 1, rect.left + el.mapCanvas.clientWidth / 2,
         rect.top + el.mapCanvas.clientHeight / 2, false);
     });
@@ -2076,34 +2615,125 @@
 
   // ---------------- 渲染：台站 ----------------
 
+  function openSmartBeaconSettings() {
+    if (!config) {
+      toast(t("desktop.settings.loading"));
+      return;
+    }
+    setView("settings");
+    openSettings("beacon");
+  }
+
+  /** 立即发送一次标准 APRS 信标：与移动端共用网关检查、确认与结果提示 */
+  function sendDesktopBeacon() {
+    gatewaySendAllowed().then(function (allowed) {
+      if (!allowed) return;
+      openConfirm(t("beacon.confirm.title"), t("beacon.confirm.message"), function () {
+        return RC.bridge.call("location.sendBeacon").then(function (res) {
+          toast(t(res && res.sent ? "beacon.sent" : "beacon.failed"));
+        }).catch(function (err) {
+          toast(t(err && err.code === "PERMISSION_DENIED" ? "beacon.no_fix" : "beacon.failed"));
+        });
+      }, t("beacon.send"));
+    });
+  }
+
+  /** 地图页顶部智能信标分组：开关 + 设置入口 + 立即发送一次（对齐移动端地图页） */
+  function buildMapBeaconCard() {
+    var card = node("div", "desk-settings-group desk-map-beacon");
+    var row = node("div", "desk-setting-row");
+    var labelWrap = node("div", "desk-setting-label-wrap");
+    labelWrap.appendChild(node("span", "desk-setting-label", t("map.smart_beaconing")));
+    labelWrap.appendChild(node("span", "desk-setting-desc", t("map.smart_beaconing.hint")));
+    row.appendChild(labelWrap);
+
+    var switchBtn = node("button", "desk-switch");
+    switchBtn.type = "button";
+    switchBtn.setAttribute("role", "switch");
+    switchBtn.setAttribute("aria-label", t("map.smart_beaconing"));
+    switchBtn.setAttribute("aria-checked", String(!!(config && config.smartBeaconing)));
+    switchBtn.addEventListener("click", function () {
+      if (state !== "connected") return;
+      var next = switchBtn.getAttribute("aria-checked") !== "true";
+      switchBtn.setAttribute("aria-checked", String(next));
+      RC.bridge.call("location.setSmartBeaconing", { enabled: next }).then(function (res) {
+        if (config) {
+          config.smartBeaconing = res && typeof res.smartBeaconing === "boolean"
+            ? res.smartBeaconing : next;
+        }
+        renderStations();
+      }).catch(function (err) {
+        switchBtn.setAttribute("aria-checked", String(!next));
+        toast(formErrorText(err));
+      });
+    });
+    row.appendChild(switchBtn);
+
+    var settingsBtn = node("button", "desk-msg-action desk-map-beacon-settings", "›");
+    settingsBtn.type = "button";
+    settingsBtn.setAttribute("aria-label", t("settings.section.smart_beacon"));
+    settingsBtn.title = t("settings.section.smart_beacon");
+    settingsBtn.addEventListener("click", openSmartBeaconSettings);
+    row.appendChild(settingsBtn);
+    card.appendChild(row);
+
+    var sendRow = node("button", "desk-setting-row desk-nav-row desk-map-beacon-send");
+    sendRow.type = "button";
+    sendRow.appendChild(node("span", "desk-setting-label", t("settings.beacon.send_now")));
+    sendRow.appendChild(node("span", "desk-row-arrow", "›"));
+    sendRow.addEventListener("click", sendDesktopBeacon);
+    card.appendChild(sendRow);
+    return card;
+  }
+
   function renderStations() {
     clear(el.stationList);
+    el.stationList.appendChild(buildMapBeaconCard());
     var list = visibleMapStations();
     if (!list.length) {
       el.stationList.appendChild(node("div", "desk-empty", t("desktop.stations.empty")));
       return;
     }
     list.forEach(function (station) {
-      var row = node("div", "desk-row");
+      var row = node("div", "desk-row desk-station-item");
       row.appendChild(node("div", "desk-avatar", station.source === "aprsIs" ? "◉" : "▲"));
 
       var main = node("div", "desk-row-main");
-      main.appendChild(node("div", "desk-row-title", station.callsign));
+      var titleLine = node("div", "desk-station-title-line");
+      titleLine.appendChild(node("span", "desk-row-title", station.callsign));
+      var meta = node("span", "desk-station-meta");
+      meta.appendChild(node("span", "desk-tag", station.source === "aprsIs" ? "APRS-IS" : "RF"));
+      meta.appendChild(node("span", "desk-station-time", relative(station.lastHeard)));
+      titleLine.appendChild(meta);
+      main.appendChild(titleLine);
       main.appendChild(node("div", "desk-row-sub", station.statusText || "—"));
       row.appendChild(main);
 
-      var side = node("div", "desk-row-side");
-      side.appendChild(node("span", "desk-tag", station.source === "aprsIs" ? "APRS-IS" : "RF"));
-      side.appendChild(node("div", "", relative(station.lastHeard)));
-      row.appendChild(side);
-
-      var trackBtn = node("button", "desk-msg-action", t("desktop.map.track"));
+      var trackOn = !!trackItems[station.callsign];
+      var trackActions = node("div", "desk-track-actions");
+      var trackBtn = node("button", "desk-track-toggle");
       trackBtn.type = "button";
+      trackBtn.setAttribute("aria-pressed", String(trackOn));
+      trackBtn.setAttribute("aria-label", t("desktop.map.track") + (trackOn ? " · " + trackRange : ""));
+      trackBtn.appendChild(node("span", "desk-track-toggle-label", t("desktop.map.track")));
+      if (trackOn) {
+        trackBtn.appendChild(node("span", "desk-track-range-badge", trackRange));
+      }
       trackBtn.addEventListener("click", function (event) {
         event.stopPropagation();
-        startStationTrack(station.callsign);
+        toggleTrack(station.callsign);
       });
-      row.appendChild(trackBtn);
+      trackActions.appendChild(trackBtn);
+      var trackSettingsBtn = node("button", "desk-track-settings", t("desktop.nav.settings"));
+      trackSettingsBtn.type = "button";
+      trackSettingsBtn.setAttribute("aria-label", t("desktop.map.trackSettings"));
+      trackSettingsBtn.title = t("desktop.map.trackSettings");
+      trackSettingsBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        openTrackSettings(station);
+      });
+      trackActions.appendChild(trackSettingsBtn);
+      row.appendChild(trackActions);
 
       el.stationList.appendChild(row);
     });
@@ -2646,8 +3276,8 @@
     features.appendChild(node("div", "desk-settings-title", t("desktop.settings.section.features")));
     [
       ["station", t("desktop.settings.group.station"), (config.myCallsign || "—") + (config.ssid ? "-" + config.ssid : "")],
-      ["map", t("desktop.settings.group.map"), zoomText()],
-      ["device", t("desktop.settings.group.device"), route ? route.connectionMode : "—"],
+      ["map", t("desktop.settings.group.map"), desktopProviderLabel(desktopResolveMapMode())],
+      ["device", t("desktop.settings.group.device"), desktopDeviceSummary()],
       ["permissions", t("desktop.settings.group.permissions"), permissionSummary()]
     ].forEach(function (item) {
       features.appendChild(navRow(item[0], item[1], item[2]));
@@ -4122,6 +4752,26 @@
     return t("signalLog.source." + (source || "rf"));
   }
 
+  /** 兼容旧记录：摘要里不再重复显示「中继转发/已中继 → 路径 ·」前缀（徽标与路由行已展示） */
+  function signalDisplaySummary(record) {
+    var summary = String((record && record.summary) || "");
+    if (!record || !record.relayed || !summary) return summary;
+    var labels = [
+      t("signalLog.relayForward"),
+      t("signalLog.relayed"),
+      "中继转发",
+      "已中继"
+    ];
+    for (var i = 0; i < labels.length; i += 1) {
+      var prefix = labels[i] + " → ";
+      if (summary.indexOf(prefix) === 0) {
+        var sep = summary.indexOf(" · ", prefix.length);
+        if (sep >= 0) return summary.slice(sep + 3);
+      }
+    }
+    return summary;
+  }
+
   /** 消息记录筛选标签谓词：方向与链路可组合，中继命中已中继或中继转发 */
   function matchesSignalTag(record, tag) {
     var source = record.source || "rf";
@@ -4169,9 +4819,11 @@
         return false;
       }
     }
-    var deviceName = record.to && RC.aprsDevices ? RC.aprsDevices.deviceLabel(record.to) : "";
+    var isMicE = !!(record.raw && RC.aprsDevices && RC.aprsDevices.isMicE(record.raw));
+    var deviceName = !isMicE && record.to && RC.aprsDevices
+      ? RC.aprsDevices.deviceLabel(record.to) : "";
     var haystack = [
-      record.from, record.to, deviceName, record.path, record.summary, record.raw,
+      record.from, record.to, deviceName, record.path, signalDisplaySummary(record), record.raw,
       signalKindLabel(record.kind), signalSourceLabel(record.source)
     ].join("\n").toLowerCase();
     return haystack.indexOf(signalQuery.toLowerCase()) >= 0;
@@ -4344,12 +4996,14 @@
       var next = !signalAlwaysRaw;
       signalAlwaysRaw = next;
       if (config) config.signalRawAlways = next;
+      signalRawOverrides = {};
       alwaysBtn.setAttribute("aria-pressed", String(next));
       if (signalView) signalView.syncRawAll();
       RC.bridge.call("config.set", { values: { signalRawAlways: next } })
         .catch(function (err) {
           signalAlwaysRaw = !next;
           if (config) config.signalRawAlways = !next;
+          signalRawOverrides = {};
           alwaysBtn.setAttribute("aria-pressed", String(!next));
           if (signalView) signalView.syncRawAll();
           toast(writeError(err));
@@ -4362,7 +5016,7 @@
       openConfirm(t("signalLog.clear.title"), t("signalLog.clear.message"), function () {
         return RC.bridge.call("signal.clear").then(function () {
           signals = [];
-          signalExpanded = {};
+          signalRawOverrides = {};
           paintList();
           toast(t("signalLog.clear.done"));
         }).catch(function (err) {
@@ -4423,26 +5077,30 @@
       return itemsById[id] || null;
     }
 
+    function signalRowOpen(record) {
+      if (!record || !record.raw) return false;
+      if (Object.prototype.hasOwnProperty.call(signalRawOverrides, record.id)) {
+        return !!signalRawOverrides[record.id];
+      }
+      return signalAlwaysRaw;
+    }
+
     function syncRaw(item, record) {
       var rawEl = item.querySelector(".desk-signal-raw");
       var routeEl = item.querySelector(".desk-signal-route");
       var summaryEl = item.querySelector(".desk-signal-summary");
-      var btn = item.querySelector(".desk-signal-expand");
       var hasRaw = !!(record.raw || "");
-      var open = hasRaw && (signalAlwaysRaw || !!signalExpanded[record.id]);
+      var open = hasRaw && signalRowOpen(record);
+      // 原文按需着色：未展开的条目不再预先构建高亮 DOM
       if (open && rawEl.getAttribute("data-filled") !== "1") {
         appendSignalRaw(rawEl, record.raw || "");
         rawEl.setAttribute("data-filled", "1");
       }
       rawEl.hidden = !open;
+      // 展开原文时用原文替换「设备 / 解析摘要」两行，卡片高度保持接近
       if (routeEl) routeEl.hidden = open;
       if (summaryEl) summaryEl.hidden = open;
-      btn.hidden = signalAlwaysRaw || !hasRaw;
-      btn.classList.toggle("is-open", open && !signalAlwaysRaw);
-      btn.setAttribute("aria-expanded", String(!!open));
-      var label = t(open ? "signalLog.collapse" : "signalLog.expand");
-      btn.setAttribute("aria-label", label);
-      btn.title = label;
+      item.setAttribute("aria-expanded", String(!!open));
     }
 
     function syncAllRaw() {
@@ -4453,9 +5111,8 @@
     }
 
     function toggleExpanded(record) {
-      if (!record) return;
-      if (signalExpanded[record.id]) delete signalExpanded[record.id];
-      else signalExpanded[record.id] = true;
+      if (!record || !record.raw) return;
+      signalRawOverrides[record.id] = !signalRowOpen(record);
       var item = findItem(record.id);
       if (item) syncRaw(item, record);
     }
@@ -4468,8 +5125,8 @@
     function openRecordMenu(record, point) {
       if (!record) return;
       var items = [];
-      if (!signalAlwaysRaw && record.raw) {
-        var open = !!signalExpanded[record.id];
+      if (record.raw) {
+        var open = signalRowOpen(record);
         items.push({
           label: t(open ? "signalLog.collapse" : "signalLog.expand"),
           onClick: function () { toggleExpanded(record); }
@@ -4488,6 +5145,7 @@
       var relayLabel = record.source === "tx" && record.relayed === true
         ? t("signalLog.relayForward")
         : t("signalLog.relayed");
+      var isMicE = !!(record.raw && RC.aprsDevices && RC.aprsDevices.isMicE(record.raw));
       var privateAddressee = RC.aprsDevices
         ? RC.aprsDevices.privateAddressee(record.raw)
         : "";
@@ -4497,32 +5155,20 @@
       var head = node("div", "desk-signal-head");
       head.appendChild(node("span", "desk-signal-badge is-source is-" + source, signalSourceLabel(source)));
       head.appendChild(node("span", "desk-signal-badge is-kind is-" + (record.kind || "unknown"), signalKindLabel(record.kind)));
+      if (isMicE) {
+        head.appendChild(node("span", "desk-signal-badge is-kind is-mice", t("signalLog.filter.micE")));
+      }
       if (relayed) head.appendChild(node("span", "desk-signal-relayed", relayLabel));
       if (!privateAddressee && fromText) {
         head.appendChild(node("span", "desk-signal-from", fromText));
       }
       head.appendChild(node("span", "desk-signal-time", formatSecondsTime(record.timestamp)));
-      var copyBtn = node("button", "desk-signal-copy", t("signalLog.copy"));
-      copyBtn.type = "button";
-      copyBtn.addEventListener("click", function (event) {
-        event.stopPropagation();
-        copyRecord(record);
-      });
-      head.appendChild(copyBtn);
-      var expandBtn = node("button", "desk-signal-expand");
-      expandBtn.type = "button";
-      expandBtn.appendChild(node("span", "desk-signal-triangle", "▸"));
-      expandBtn.addEventListener("click", function (event) {
-        event.stopPropagation();
-        toggleExpanded(record);
-      });
-      head.appendChild(expandBtn);
       item.appendChild(head);
 
       var routeParts = [];
       if (privateAddressee) {
         routeParts.push(fromText ? fromText + " → " + privateAddressee : privateAddressee);
-      } else if (record.to && RC.aprsDevices) {
+      } else if (!isMicE && record.to && RC.aprsDevices) {
         routeParts.push(t("signalLog.device", {
           name: RC.aprsDevices.deviceLabel(record.to)
         }));
@@ -4531,7 +5177,7 @@
       if (routeParts.length) {
         item.appendChild(node("div", "desk-signal-route", routeParts.join("  ·  ")));
       }
-      item.appendChild(node("div", "desk-signal-summary", record.summary || ""));
+      item.appendChild(node("div", "desk-signal-summary", signalDisplaySummary(record)));
       var rawEl = document.createElement("pre");
       rawEl.className = "desk-signal-raw";
       rawEl.hidden = true;
@@ -4539,6 +5185,8 @@
       item.__record = record;
 
       var press = { x: 0, y: 0, timer: null };
+      var suppressClick = false;
+      var lastClick = { time: 0, x: 0, y: 0 };
       function cancelPress() {
         if (press.timer) clearTimeout(press.timer);
         press.timer = null;
@@ -4547,10 +5195,12 @@
         if (event.button != null && event.button !== 0) return;
         if (event.target.closest && event.target.closest("button")) return;
         cancelPress();
+        suppressClick = false;
         press.x = event.clientX;
         press.y = event.clientY;
         press.timer = setTimeout(function () {
           cancelPress();
+          suppressClick = true;
           openRecordMenu(record, { x: press.x, y: press.y });
         }, 480);
       });
@@ -4565,6 +5215,26 @@
         event.preventDefault();
         cancelPress();
         openRecordMenu(record, { x: event.clientX, y: event.clientY });
+      });
+      item.addEventListener("click", function (event) {
+        if (event.target.closest && event.target.closest("button")) return;
+        if (suppressClick) {
+          suppressClick = false;
+          return;
+        }
+        if (record.raw) toggleExpanded(record);
+        var now = Date.now();
+        if (now - lastClick.time < 350 &&
+            Math.abs(event.clientX - lastClick.x) < 14 &&
+            Math.abs(event.clientY - lastClick.y) < 14) {
+          lastClick.time = 0;
+          copyRecord(record);
+        } else {
+          lastClick = { time: now, x: event.clientX, y: event.clientY };
+        }
+      });
+      item.addEventListener("dblclick", function (event) {
+        event.preventDefault();
       });
 
       syncRaw(item, record);
@@ -4816,15 +5486,10 @@
 
   function renderMapSettings() {
     clear(el.settingsSubBody);
-    var mock = RC.mockNative;
-    var stats = mock && typeof mock.tileStats === "function" ? mock.tileStats() : { hits: 0, misses: 0, cached: 0 };
 
     // 底图与 Key
     var providerGroup = buildSettingsGroup(t("desktop.settings.group.map"), [
       [t("desktop.settings.mapSource"), t("desktop.settings.mapSourcePhone")],
-      [t("desktop.settings.mapZoom"), zoomText()],
-      [t("desktop.settings.mapCache"), t("desktop.map.tiles", { hit: stats.hits, fresh: stats.misses })],
-      [t("desktop.settings.mapCached"), String(stats.cached)],
       [t("desktop.settings.mapProvider"), desktopProviderLabel(desktopResolveMapMode())]
     ]);
 
@@ -5016,6 +5681,138 @@
 
   }
 
+  var OFFLINE_NATION_BBOX = { west: 73.5, south: 18.2, east: 135.1, north: 53.6 };
+
+  function offlineNationLayersKey(provider, layers) {
+    return provider + "|" + layers.join(",");
+  }
+
+  function loadOfflineNationEstimate(provider, layers) {
+    var key = offlineNationLayersKey(provider, layers);
+    if ((offlineNationEstimate && offlineNationEstimate.key === key) ||
+        offlineNationEstimatePending === key) return;
+    offlineNationEstimatePending = key;
+    RC.bridge.call("map.cache.estimate", {
+      provider: provider, bbox: OFFLINE_NATION_BBOX,
+      minZoom: 3, maxZoom: 7, layers: layers
+    }).then(function (res) {
+      if (offlineNationEstimatePending !== key) return;
+      offlineNationEstimatePending = "";
+      offlineNationEstimate = Object.assign({ key: key }, res || {});
+      if (settingsPath === "map-offline" && desktopOfflineProvider === provider) {
+        renderMapOfflineSettings();
+      }
+    }).catch(function () {
+      if (offlineNationEstimatePending === key) offlineNationEstimatePending = "";
+    });
+  }
+
+  function isOfflineNationRegion(region) {
+    return !!region && (region.name === t("settings.map.offline.nationwide") ||
+      (region.minZoom === 3 && region.maxZoom === 7));
+  }
+
+  function pickOfflineNationRegion(regions) {
+    return regions.slice().sort(function (a, b) {
+      var aActive = a.status === "running" || a.status === "queued";
+      var bActive = b.status === "running" || b.status === "queued";
+      if (aActive !== bActive) return aActive ? -1 : 1;
+      if ((b.done || 0) !== (a.done || 0)) return (b.done || 0) - (a.done || 0);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    })[0] || null;
+  }
+
+  function offlineRegionStatusText(status) {
+    var map = {
+      running: "map.offline.status.running",
+      paused: "map.offline.status.paused",
+      queued: "map.offline.status.queued",
+      completed: "map.offline.status.completed",
+      cancelled: "map.offline.status.cancelled",
+      failed: "map.offline.status.failed",
+      paused_quota: "map.offline.paused_quota",
+      paused_space: "map.offline.paused_space"
+    };
+    return t(map[status] || "map.offline.status.running");
+  }
+
+  function buildOfflineRegionActions(region, provider) {
+    var fieldBox = node("div", "desk-field");
+    if (region.status === "running" || region.status === "queued") {
+      var pause = node("button", "desk-msg-action", t("desktop.settings.mapPause"));
+      pause.type = "button";
+      pause.addEventListener("click", function () {
+        RC.bridge.call("map.cache.cancel", { regionId: region.id }).then(function () {
+          return refreshOfflinePageData(provider);
+        }).catch(function (err) { toast(formErrorText(err)); });
+      });
+      fieldBox.appendChild(pause);
+    } else if (["paused", "paused_quota", "paused_space", "cancelled", "failed"].indexOf(region.status) >= 0) {
+      var resume = node("button", "desk-msg-action", t("desktop.settings.mapResume"));
+      resume.type = "button";
+      resume.addEventListener("click", function () {
+        RC.bridge.call("map.cache.resume", { regionId: region.id }).then(function () {
+          return refreshOfflinePageData(provider);
+        }).catch(function (err) { toast(formErrorText(err)); });
+      });
+      fieldBox.appendChild(resume);
+    }
+    var del = node("button", "desk-msg-action", t("desktop.message.delete"));
+    del.type = "button";
+    del.addEventListener("click", function () {
+      RC.bridge.call("map.cache.delete", { regionId: region.id }).then(function () {
+        return refreshOfflinePageData(provider);
+      }).catch(function (err) { toast(formErrorText(err)); });
+    });
+    fieldBox.appendChild(del);
+    return fieldBox;
+  }
+
+  function buildOfflineNationRow(provider, region, layers) {
+    var row = node("div", "desk-setting-row");
+    var labelWrap = node("div", "desk-setting-label-wrap");
+    labelWrap.appendChild(node("span", "desk-setting-label", t("settings.map.offline.nationwide")));
+    var desc = (region ? offlineRegionStatusText(region.status) + " · " : "") +
+      t("settings.map.offline.nationwide.hint");
+    labelWrap.appendChild(node("div", "desk-setting-desc", desc));
+    row.appendChild(labelWrap);
+    if (region) {
+      var pct = region.tiles ? Math.round(((region.done || 0) / region.tiles) * 100) : 0;
+      row.appendChild(node("span", "desk-setting-value",
+        t("desktop.settings.mapRegionState", { pct: pct, mb: (region.bytes / (1024 * 1024)).toFixed(1) })));
+      row.appendChild(buildOfflineRegionActions(region, provider));
+      return row;
+    }
+    var key = offlineNationLayersKey(provider, layers);
+    var estimate = offlineNationEstimate && offlineNationEstimate.key === key ? offlineNationEstimate : null;
+    row.appendChild(node("span", "desk-setting-value", estimate
+      ? t("map.offline.tiles", { count: estimate.tiles }) + " · " + formatBytes(estimate.bytes)
+      : "z3–z7"));
+    var fieldBox = node("div", "desk-field");
+    var download = node("button", "desk-msg-action", t("settings.map.offline.download"));
+    download.type = "button";
+    download.addEventListener("click", function () {
+      download.disabled = true;
+      RC.bridge.call("map.cache.download", {
+        provider: provider,
+        regionName: t("settings.map.offline.nationwide"),
+        bbox: OFFLINE_NATION_BBOX,
+        minZoom: 3,
+        maxZoom: 7,
+        layers: layers
+      }).then(function () {
+        toast(t("desktop.settings.mapQueued"));
+        return refreshOfflinePageData(provider);
+      }).catch(function (err) {
+        download.disabled = false;
+        toast(formErrorText(err));
+      });
+    });
+    fieldBox.appendChild(download);
+    row.appendChild(fieldBox);
+    return row;
+  }
+
   function offlineProviderTitle(provider) {
     if (provider === "tianditu") return t("settings.map.offline.manage");
     var source = desktopCustomSource(provider);
@@ -5036,6 +5833,8 @@
     desktopOfflineProvider = provider;
     offlinePageData = null;
     offlineEstimateInfo = null;
+    offlineNationEstimate = null;
+    offlineNationEstimatePending = "";
     offlineIncludeLabels = true;
     mapSel = { province: "", city: "", district: "", min: 12, max: 14 };
     regionLevels = { province: [], city: [], district: [] };
@@ -5090,6 +5889,7 @@
     } else {
       offlineLayers = (hasCustomLabelLayer && offlineIncludeLabels) ? ["tile", "label"] : ["tile"];
     }
+    loadOfflineNationEstimate(provider, offlineLayers);
     var summary = buildSettingsGroup(t("settings.map.offline.title"), [
       [t("settings.map.offline.used"), formatBytes(data.totalBytes || 0)],
       [t("settings.map.offline.free"), formatBytes(data.freeBytes || 0)],
@@ -5232,48 +6032,20 @@
     }
     el.settingsSubBody.appendChild(addGroup);
 
-    // 已下载区域
+    // 已下载区域：全国基础层固定第一行；历史多条同范围记录只展示一条
     var listGroup = buildSettingsGroup(t("desktop.settings.mapRegions"), []);
     var providerRegions = offlineRegions.filter(function (region) { return region.provider === provider; });
-    if (!providerRegions.length) {
-      listGroup.appendChild(node("div", "desk-setting-row", t("desktop.settings.mapNoRegions")));
-    }
-    providerRegions.forEach(function (region) {
+    var nationRegion = pickOfflineNationRegion(providerRegions.filter(isOfflineNationRegion));
+    var otherRegions = providerRegions.filter(function (region) { return !isOfflineNationRegion(region); });
+    listGroup.appendChild(buildOfflineNationRow(provider, nationRegion, offlineLayers));
+    otherRegions.forEach(function (region) {
       var row = node("div", "desk-setting-row");
       var label = node("span", "desk-setting-label", region.name || region.id);
       row.appendChild(label);
       var pct = region.tiles ? Math.round(((region.done || 0) / region.tiles) * 100) : 0;
       row.appendChild(node("span", "desk-setting-value",
         t("desktop.settings.mapRegionState", { pct: pct, mb: (region.bytes / (1024 * 1024)).toFixed(1) })));
-      var fieldBox = node("div", "desk-field");
-      if (region.status === "running" || region.status === "queued") {
-        var pause = node("button", "desk-msg-action", t("desktop.settings.mapPause"));
-        pause.type = "button";
-        pause.addEventListener("click", function () {
-          RC.bridge.call("map.cache.cancel", { regionId: region.id }).then(function () {
-            return refreshOfflinePageData(provider);
-          });
-        });
-        fieldBox.appendChild(pause);
-      } else if (region.status === "cancelled") {
-        var resume = node("button", "desk-msg-action", t("desktop.settings.mapResume"));
-        resume.type = "button";
-        resume.addEventListener("click", function () {
-          RC.bridge.call("map.cache.resume", { regionId: region.id }).then(function () {
-            return refreshOfflinePageData(provider);
-          });
-        });
-        fieldBox.appendChild(resume);
-      }
-      var del = node("button", "desk-msg-action", t("desktop.message.delete"));
-      del.type = "button";
-      del.addEventListener("click", function () {
-        RC.bridge.call("map.cache.delete", { regionId: region.id }).then(function () {
-          return refreshOfflinePageData(provider);
-        });
-      });
-      fieldBox.appendChild(del);
-      row.appendChild(fieldBox);
+      row.appendChild(buildOfflineRegionActions(region, provider));
       listGroup.appendChild(row);
     });
     if (providerRegions.length) {

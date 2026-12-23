@@ -649,7 +649,7 @@
       var regexCompiled = null;
       var regexInvalid = false;
       var alwaysRaw = false;
-      var expandedIds = {};
+      var rawOverrides = {};
       var SIGNAL_BATCH_SIZE = 40;
       var visibleCache = [];
       var renderedCount = 0;
@@ -744,6 +744,26 @@
         return RC.i18n.t("signalLog.source." + (source || "rf"));
       }
 
+      /** 兼容旧记录：摘要里不再重复显示「中继转发/已中继 → 路径 ·」前缀（徽标与路由行已展示） */
+      function displaySummary(record) {
+        var summary = String((record && record.summary) || "");
+        if (!record || !record.relayed || !summary) return summary;
+        var labels = [
+          RC.i18n.t("signalLog.relayForward"),
+          RC.i18n.t("signalLog.relayed"),
+          "中继转发",
+          "已中继"
+        ];
+        for (var i = 0; i < labels.length; i += 1) {
+          var prefix = labels[i] + " → ";
+          if (summary.indexOf(prefix) === 0) {
+            var sep = summary.indexOf(" · ", prefix.length);
+            if (sep >= 0) return summary.slice(sep + 3);
+          }
+        }
+        return summary;
+      }
+
       /** 多标签约束之间为「且」：选中必须命中，排除必须不命中 */
       function matchesTags(record) {
         return SIGNAL_FILTER_TAGS.every(function (tag) {
@@ -765,9 +785,11 @@
           if (!regexCompiled) return false;
           return regexCompiled.test(String(record.raw || ""));
         }
-        var deviceName = record.to && RC.aprsDevices ? RC.aprsDevices.deviceLabel(record.to) : "";
+        var isMicE = !!(record.raw && RC.aprsDevices && RC.aprsDevices.isMicE(record.raw));
+        var deviceName = !isMicE && record.to && RC.aprsDevices
+          ? RC.aprsDevices.deviceLabel(record.to) : "";
         var haystack = [
-          record.from, record.to, deviceName, record.path, record.summary, record.raw,
+          record.from, record.to, deviceName, record.path, displaySummary(record), record.raw,
           kindLabelFor(record.kind), sourceLabelFor(record.source)
         ].join("\n").toLowerCase();
         return haystack.indexOf(keyword.toLowerCase()) >= 0;
@@ -850,29 +872,29 @@
       }
 
       function isExpanded(record) {
-        return alwaysRaw || !!expandedIds[record.id];
+        if (!record || !record.raw) return false;
+        if (Object.prototype.hasOwnProperty.call(rawOverrides, record.id)) {
+          return !!rawOverrides[record.id];
+        }
+        return alwaysRaw;
       }
 
       function syncRaw(item, record) {
         var rawEl = item.querySelector(".signal-raw");
         var routeEl = item.querySelector(".signal-route");
         var summaryEl = item.querySelector(".signal-summary");
-        var btn = item.querySelector(".signal-expand");
         var hasRaw = !!(record.raw || "");
         var open = hasRaw && isExpanded(record);
+        // 原文按需着色：未展开的条目不再预先构建高亮 DOM
         if (open && rawEl.getAttribute("data-filled") !== "1") {
           rawEl.innerHTML = colorizeRaw(record.raw || "");
           rawEl.setAttribute("data-filled", "1");
         }
         rawEl.hidden = !open;
+        // 展开原文时用原文替换「设备 / 解析摘要」两行，卡片高度保持接近
         routeEl.hidden = open || !routeEl.textContent;
         summaryEl.hidden = open;
-        btn.hidden = alwaysRaw || !hasRaw;
-        btn.classList.toggle("is-open", open && !alwaysRaw);
-        btn.setAttribute("aria-expanded", String(!!open));
-        var label = RC.i18n.t(open ? "signalLog.collapse" : "signalLog.expand");
-        btn.setAttribute("aria-label", label);
-        btn.title = label;
+        item.setAttribute("aria-expanded", String(!!open));
       }
 
       function syncAllRaw() {
@@ -891,9 +913,8 @@
       }
 
       function toggleExpanded(record) {
-        if (!record) return;
-        if (expandedIds[record.id]) delete expandedIds[record.id];
-        else expandedIds[record.id] = true;
+        if (!record || !record.raw) return;
+        rawOverrides[record.id] = !isExpanded(record);
         var item = findItem(record.id);
         if (item) syncRaw(item, record);
       }
@@ -912,6 +933,7 @@
           ? RC.i18n.t("signalLog.relayForward")
           : RC.i18n.t("signalLog.relayed");
         var source = record.source || "rf";
+        var isMicE = !!(record.raw && RC.aprsDevices && RC.aprsDevices.isMicE(record.raw));
         // 只有定向私聊才展示「发送方 → 收件人」；普通 APRS 的 to 是设备号（TOCALL）
         var privateAddressee = RC.aprsDevices
           ? RC.aprsDevices.privateAddressee(record.raw)
@@ -925,6 +947,10 @@
             U.esc(sourceLabelFor(source)) + "</span>" +
             '<span class="signal-kind is-' + U.esc(record.kind || "unknown") + '">' +
             U.esc(kindLabelFor(record.kind)) + "</span>" +
+            (isMicE
+              ? '<span class="signal-kind is-mice">' +
+                U.esc(RC.i18n.t("signalLog.filter.micE")) + "</span>"
+              : "") +
             (relayed
               ? '<span class="signal-relayed">' +
                 U.esc(relayLabel) + "</span>"
@@ -934,18 +960,15 @@
               : '<span class="signal-from">' + U.esc(fromText) + "</span>") +
             '<span class="signal-time">' +
             U.esc(U.fmtDateTime(record.timestamp)) + "</span>" +
-            '<button class="signal-expand" type="button" hidden>' +
-              '<span class="signal-triangle" aria-hidden="true">▸</span>' +
-            "</button>" +
           "</div>" +
           '<div class="signal-route"></div>' +
-          '<div class="signal-summary">' + U.esc(record.summary || "") + "</div>" +
+          '<div class="signal-summary">' + U.esc(displaySummary(record)) + "</div>" +
           '<pre class="signal-raw" hidden></pre>';
 
         var routeParts = [];
         if (privateAddressee) {
           routeParts.push(fromText ? fromText + " → " + privateAddressee : privateAddressee);
-        } else if (record.to && RC.aprsDevices) {
+        } else if (!isMicE && record.to && RC.aprsDevices) {
           routeParts.push(RC.i18n.t("signalLog.device", {
             name: RC.aprsDevices.deviceLabel(record.to)
           }));
@@ -956,11 +979,6 @@
         routeEl.hidden = routeParts.length === 0;
 
         item.__record = record;
-        var expandBtn = item.querySelector(".signal-expand");
-        expandBtn.addEventListener("click", function (e) {
-          e.stopPropagation();
-          toggleExpanded(record);
-        });
         syncRaw(item, record);
         return item;
       }
@@ -968,8 +986,8 @@
       function openRecordMenu(record, point) {
         if (!record) return;
         var items = [];
-        if (!alwaysRaw && record.raw) {
-          var open = !!expandedIds[record.id];
+        if (record.raw) {
+          var open = isExpanded(record);
           items.push({
             icon: "doc",
             text: RC.i18n.t(open ? "signalLog.collapse" : "signalLog.expand"),
@@ -985,6 +1003,8 @@
       }
 
       var press = { timer: null, item: null, x: 0, y: 0 };
+      var suppressSignalClick = false;
+      var lastSignalClick = { time: 0, id: "", x: 0, y: 0 };
 
       function cancelPress() {
         if (press.timer) clearTimeout(press.timer);
@@ -996,6 +1016,7 @@
         var target = e.target.closest ? e.target.closest(".signal-item") : null;
         if (!target || (e.target.closest && e.target.closest("button"))) return;
         cancelPress();
+        suppressSignalClick = false;
         press.item = target;
         press.x = e.clientX;
         press.y = e.clientY;
@@ -1003,6 +1024,7 @@
           var row = press.item;
           var point = { x: press.x, y: press.y };
           cancelPress();
+          suppressSignalClick = true;
           if (row) openRecordMenu(findRecord(row.getAttribute("data-id")), point);
         }, 480);
       });
@@ -1019,6 +1041,29 @@
         e.preventDefault();
         cancelPress();
         openRecordMenu(findRecord(row.getAttribute("data-id")), { x: e.clientX, y: e.clientY });
+      });
+      list.addEventListener("click", function (e) {
+        var row = e.target.closest ? e.target.closest(".signal-item") : null;
+        if (!row) return;
+        if (suppressSignalClick) {
+          suppressSignalClick = false;
+          return;
+        }
+        var record = findRecord(row.getAttribute("data-id"));
+        if (!record) return;
+        if (record.raw) toggleExpanded(record);
+        var now = Date.now();
+        if (lastSignalClick.id === record.id && now - lastSignalClick.time < 350 &&
+            Math.abs(e.clientX - lastSignalClick.x) < 14 &&
+            Math.abs(e.clientY - lastSignalClick.y) < 14) {
+          lastSignalClick = { time: 0, id: "", x: 0, y: 0 };
+          copyRecord(record);
+        } else {
+          lastSignalClick = { time: now, id: record.id, x: e.clientX, y: e.clientY };
+        }
+      });
+      list.addEventListener("dblclick", function (e) {
+        if (e.target.closest && e.target.closest(".signal-item")) e.preventDefault();
       });
 
       function filterAriaLabel(tag) {
@@ -1138,7 +1183,7 @@
           if (!ok) return;
           ctx.bridge.call("signal.clear").then(function () {
             records = [];
-            expandedIds = {};
+            rawOverrides = {};
             renderList();
             ctx.toast(RC.i18n.t("signalLog.clear.done"));
           }).catch(function (err) {
@@ -1160,10 +1205,12 @@
       function toggleAlwaysRaw() {
         var next = !alwaysRaw;
         applyAlwaysRaw(next);
+        rawOverrides = {};
         syncAllRaw();
         ctx.bridge.call("config.set", { values: { signalRawAlways: next } })
           .catch(function (err) {
             applyAlwaysRaw(!next);
+            rawOverrides = {};
             syncAllRaw();
             ctx.toast((err && (err.message || err.code)) || RC.i18n.t("signalLog.load_failed"));
           });
