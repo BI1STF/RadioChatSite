@@ -176,6 +176,8 @@
       "support.title": "反馈 Bug 与支持开发",
       "support.desc": "使用中遇到问题或有建议，欢迎发邮件反馈；如果 RadioChat 对你有帮助，也欢迎扫码打赏支持持续开发。",
       "support.bug": "提 Bug 发邮件",
+      "support.bug.subject": "RadioChat Bug 反馈",
+      "support.bug.body": "请尽量补充以下信息：\n\n1. 问题描述：\n2. 复现步骤：\n3. 预期结果与实际结果：\n4. 手机型号与系统版本：\n5. RadioChat 版本（设置 → 关于）：\n6. 连接方式（音频线 / USB KISS TNC / 蓝牙 KISS / 泉盛 K8 等）：\n7. 手台 / 电台型号与固件版本：\n8. 相关截图或日志（可附件发送）：\n",
       "support.qr": "扫码打赏支持",
       "support.qr.alt": "RadioChat 打赏二维码",
       "support.qr.label": "查看打赏二维码大图"
@@ -351,6 +353,8 @@
       "support.title": "Report bugs & support development",
       "support.desc": "Found a problem or have a suggestion? Send an email. If RadioChat helps you, scan the QR code to support ongoing development.",
       "support.bug": "Report a bug by email",
+      "support.bug.subject": "RadioChat bug report",
+      "support.bug.body": "Please include the following details:\n\n1. Problem description:\n2. Steps to reproduce:\n3. Expected vs. actual result:\n4. Phone model and OS version:\n5. RadioChat version (Settings → About):\n6. Connection method (audio cable / USB KISS TNC / Bluetooth KISS / Quansheng K8, etc.):\n7. Radio model and firmware version:\n8. Relevant screenshots or logs (attach if possible):\n",
       "support.qr": "Scan to support",
       "support.qr.alt": "RadioChat donation QR code",
       "support.qr.label": "View full-size donation QR code"
@@ -415,6 +419,12 @@
       var node = document.querySelector(pair[0]);
       if (node) node.setAttribute("content", pair[1]);
     });
+    var mailLink = document.querySelector(".support-mail[data-mailto]");
+    if (mailLink) {
+      var mailSubject = encodeURIComponent(t("support.bug.subject"));
+      var mailBody = encodeURIComponent(t("support.bug.body"));
+      mailLink.setAttribute("href", "mailto:BI1STF@outlook.com?subject=" + mailSubject + "&body=" + mailBody);
+    }
   }
 
   function setLanguage(lang, opts) {
