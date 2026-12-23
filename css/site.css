@@ -2073,6 +2073,39 @@ canvas {
   cursor: not-allowed;
 }
 
+.btn-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 7px 12px;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff8ef;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--line-strong);
+  transition: transform 0.18s ease, box-shadow 0.18s ease,
+    background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-download:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--line-strong);
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.btn-download:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--line-strong);
+}
+
 .firmware-card {
   position: relative;
   display: flex;
