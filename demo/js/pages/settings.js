@@ -2351,6 +2351,7 @@
       var licenseChecked = false;
       var serverPreset = null;
       var deviceDbUpdating = false;
+      var pendingRender = false;
       var wrap = U.el("div", { class: "rc-scrollpad" });
 
       function deviceDbStatusText() {
@@ -2413,7 +2414,16 @@
       }
 
       function textInput(value, extraClass, onChange) {
-        var input = U.el("input", { class: "rc-input" + (extraClass ? " " + extraClass : ""), value: value });
+        var input = U.el("input", {
+          class: "rc-input" + (extraClass ? " " + extraClass : ""),
+          type: "text",
+          inputmode: "text",
+          autocomplete: "off",
+          autocorrect: "off",
+          autocapitalize: "off",
+          spellcheck: "false"
+        });
+        input.value = value == null ? "" : String(value);
         input.addEventListener("change", function () { onChange(input.value); });
         return input;
       }
@@ -2559,6 +2569,7 @@
       }
 
       function buildCallsignSaveRow() {
+        var row = U.el("div", { class: "settings-callsign-save-row" });
         var button = U.el("button", {
           class: "rc-btn rc-btn-primary rc-btn-block settings-callsign-save",
           type: "button",
@@ -2566,7 +2577,8 @@
         });
         button.disabled = !canSaveCallsign();
         button.addEventListener("click", saveCallsign);
-        return button;
+        row.appendChild(button);
+        return row;
       }
 
       // ---------------------- APRS 图标选择 ----------------------
@@ -2618,19 +2630,38 @@
         return row;
       }
 
-      function render() {
+      function focusedInputInside() {
+        var active = document.activeElement;
+        if (!active || !wrap.contains(active)) return false;
+        var tag = active.tagName;
+        return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      }
+
+      function render(options) {
+        // 输入中收到异步状态刷新时暂缓整页重绘，避免销毁焦点导致键盘收起
+        if (!(options && options.force) && focusedInputInside()) {
+          pendingRender = true;
+          return;
+        }
+        pendingRender = false;
         wrap.innerHTML = "";
 
         var radioSection = section(RC.i18n.t("settings.section.radio"));
         var radioCard = U.el("div", { class: "rc-card" });
         var callsign = callsignDraft != null ? callsignDraft : (config.myCallsign || "");
-        var callsignRow = row(RC.i18n.t("settings.callsign"), "person",
-          textInput(callsign, "rc-input-inline", function (value) {
-            callsignDraft = normalizeCallsign(value);
-            // 呼号变化后必须重新输入校验码
-            passcodeDraft = "";
-            render();
-          }));
+        var callsignInput = textInput(callsign, "rc-input-inline settings-callsign-input", function (value) {
+          callsignDraft = normalizeCallsign(value);
+          // 呼号变化后必须重新输入校验码
+          passcodeDraft = "";
+          render({ force: true });
+        });
+        callsignInput.setAttribute("autocapitalize", "characters");
+        callsignInput.setAttribute("enterkeyhint", "done");
+        var callsignRow = row(RC.i18n.t("settings.callsign"), "person", callsignInput);
+        callsignRow.classList.add("settings-callsign-row");
+        callsignRow.addEventListener("click", function (event) {
+          if (event.target !== callsignInput) callsignInput.focus();
+        });
         var verified = hasPasscode() && callsign === (config.myCallsign || "");
         var check = U.el("span", {
           class: "callsign-verified" + (verified ? " is-on" : ""),
@@ -2652,6 +2683,9 @@
             class: "rc-input rc-input-inline",
             type: "text",
             inputmode: "numeric",
+            autocomplete: "off",
+            autocorrect: "off",
+            spellcheck: "false",
             placeholder: RC.i18n.t("settings.callsign.passcode_hint")
           });
           passcodeInput.value = passcodeDraft;
@@ -3159,6 +3193,12 @@
       if (RC.aprsSymbols && RC.aprsSymbols.onReady) {
         RC.aprsSymbols.onReady(paintSymbolPreview);
       }
+      wrap.addEventListener("focusout", function () {
+        if (!pendingRender) return;
+        setTimeout(function () {
+          if (pendingRender && wrap.isConnected && !focusedInputInside()) render({ force: true });
+        }, 0);
+      });
 
       return {
         el: wrap,

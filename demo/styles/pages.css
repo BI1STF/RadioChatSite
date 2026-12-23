@@ -10045,8 +10045,11 @@
 }
 
 /* 呼号保存：明显的整行主按钮 */
+.settings-callsign-save-row {
+  padding: 10px 12px 12px;
+}
 .settings-callsign-save {
-  margin: 10px 12px 12px;
+  margin: 0;
 }
 
 /* CW 设置小屏适配：标题与底部操作固定，中间内容滚动，底部按钮始终可点 */
