@@ -31,9 +31,9 @@
     <link rel="icon" type="image/png" href="assets/app-icon.png" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="preconnect" href="https://celestrak.org" crossorigin />
-    <link rel="stylesheet" href="css/site.css?v=20261224c" />
+    <link rel="stylesheet" href="css/site.css?v=20261224d" />
     <script defer src="demo/vendor/satellite.min.js"></script>
-    <script defer src="demo/js/satellite-ephemeris.js?v=20261224c"></script>
+    <script defer src="demo/js/satellite-ephemeris.js?v=20261224d"></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -115,7 +115,7 @@
                 "name": "音频线、USB、蓝牙 KISS/SPP 与泉盛 K8 协议该怎么选？",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "音频线（AFSK）当前不建议作为首选，稳定性仍不理想。Android 可通过 OTG 连接支持 KISS TNC 的手台固件或外置 USB KISS TNC；Android 支持已配对的蓝牙 SPP TNC，iOS 仅支持标准蓝牙 LE KISS TNC。泉盛 K8 协议通过蓝牙 BLE 对接，目前支持泉盛 UV-K10 Pro，已验证 8.01.49 与 8.02.16 固件。"
+                  "text": "音频线（AFSK）当前不建议作为首选，稳定性仍不理想。Android 可通过 OTG 连接支持 KISS TNC 的手台固件，例如泉盛 UV-K1 刷 F4HWN 固件并启用 KISS TNC，或老 UV-K6 刷指定固件（https://github.com/BI1STF/uv-k5-firmware-custom-tnc/releases/tag/0.13.3-kiss-tnc），也可使用外置 USB KISS TNC；iOS 不支持通用 USB 串口。Android 支持已配对的蓝牙 SPP TNC，iOS 仅支持标准蓝牙 LE KISS TNC。泉盛 K8 协议通过蓝牙 BLE 对接，目前支持泉盛 UV-K10 Pro，已验证 8.01.49 与 8.02.16 固件。"
                 }
               },
               {
@@ -123,7 +123,7 @@
                 "name": "目前测试过哪些设备和连接方式？",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "iPhone 14 / iPhone XR 通过蓝牙连接泉盛 UV-K10 Pro；Android 通过 USB 连接泉盛 UV-K6（老款）；Android 通过 USB 连接刷有 F4HWN 固件并启用 KISS 插件的电台。其他机型、固件版本或线材也可能兼容，但尚未逐一验证。"
+                  "text": "iPhone 14 / iPhone XR 通过蓝牙连接泉盛 UV-K10 Pro；Android 通过 USB 连接泉盛 UV-K6（老款，刷 https://github.com/BI1STF/uv-k5-firmware-custom-tnc/releases/tag/0.13.3-kiss-tnc ）；Android 通过 USB 连接刷有 F4HWN 固件并启用 KISS 插件的泉盛 UV-K1。其他机型、固件版本或线材也可能兼容，但尚未逐一验证。"
                 }
               },
               {
@@ -507,7 +507,7 @@
                   title="RadioChat 移动端演示页"
                   data-i18n="demo.iframe.mobile.title"
                   data-i18n-attr="title"
-                  src="demo/index.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261224c"
+                  src="demo/index.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261224d"
                   scrolling="no"
                   tabindex="-1"
                 ></iframe>
@@ -552,7 +552,7 @@
                       title="RadioChat 桌面端演示页"
                       data-i18n="demo.iframe.desktop.title"
                       data-i18n-attr="title"
-                      src="demo/desktop.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261224c"
+                      src="demo/desktop.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261224d"
                       scrolling="no"
                       tabindex="-1"
                     ></iframe>
@@ -647,7 +647,7 @@
               <div class="faq-answer" data-i18n-html="faq.link.a">
                 <ul>
                   <li><strong>音频线（AFSK）：当前不建议作为首选</strong>，受手机音频路由、音量与增益、VOX/PTT 和线材射频干扰影响，稳定性仍不理想，仅建议在无其他方案时尝试。</li>
-                  <li><strong>USB KISS TNC</strong>：Android 可通过 OTG 连接支持 KISS TNC 的手台固件（如泉盛 UV-K1 刷 F4HWN 固件并启用 KISS TNC）或外置 USB KISS TNC；iOS 不支持通用 USB 串口。</li>
+                  <li><strong>USB KISS TNC</strong>：Android 可通过 OTG 连接支持 KISS TNC 的手台固件（如泉盛 UV-K1 刷 F4HWN 固件并启用 KISS TNC；老 UV-K6 刷<a href="https://github.com/BI1STF/uv-k5-firmware-custom-tnc/releases/tag/0.13.3-kiss-tnc" target="_blank" rel="noopener noreferrer">这个固件</a>）或外置 USB KISS TNC；iOS 不支持通用 USB 串口。</li>
                   <li><strong>蓝牙 KISS / SPP / BLE</strong>：Android 支持已配对的蓝牙 SPP TNC；iOS 仅支持标准蓝牙 LE KISS TNC。常见可用设备包括 Mobilinkd TNC3/TNC4（BLE 模式）、BTECH UV-PRO 及 HC-05 等 SPP 模块，具体以设备说明与固件为准。</li>
                   <li><strong>泉盛 K8 协议</strong>：通过蓝牙 BLE 对接 K8 协议，目前支持泉盛 UV-K10 Pro，已验证 8.01.49 与 8.02.16 固件；其他固件可能提示未验证。RadioChat 不修改电台参数，发送成功只代表电台已接受。</li>
                 </ul>
@@ -664,8 +664,8 @@
                 <p>以下组合已实际测试可用：</p>
                 <ul>
                   <li><strong>iPhone 14 / iPhone XR</strong>：通过蓝牙连接泉盛 UV-K10 Pro。</li>
-                  <li><strong>Android</strong>：通过 USB 连接泉盛 UV-K6（老款）。</li>
-                  <li><strong>Android</strong>：通过 USB 连接刷有 F4HWN 固件并启用 KISS 插件的电台。</li>
+                  <li><strong>Android</strong>：通过 USB 连接泉盛 UV-K6（老款，刷<a href="https://github.com/BI1STF/uv-k5-firmware-custom-tnc/releases/tag/0.13.3-kiss-tnc" target="_blank" rel="noopener noreferrer">这个固件</a>）。</li>
+                  <li><strong>Android</strong>：通过 USB 连接刷有 F4HWN 固件并启用 KISS 插件的泉盛 UV-K1。</li>
                 </ul>
                 <p>其他机型、固件版本或线材也可能兼容，但尚未逐一验证，欢迎通过邮件反馈你的设备组合。</p>
               </div>
@@ -853,8 +853,8 @@
       </div>
     </footer>
 
-    <script src="js/site-i18n.js?v=20261224c"></script>
-    <script src="js/demo-events.js?v=20261224c"></script>
-    <script src="js/site.js?v=20261224c"></script>
+    <script src="js/site-i18n.js?v=20261224d"></script>
+    <script src="js/demo-events.js?v=20261224d"></script>
+    <script src="js/site.js?v=20261224d"></script>
   </body>
 </html>
