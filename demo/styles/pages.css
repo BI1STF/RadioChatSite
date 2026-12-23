@@ -11282,6 +11282,68 @@
   font-weight: 700;
 }
 
+/* ---------- 桌面界面设置：配对码状态、行内输入与表单说明 ---------- */
+.desktop-settings-page .desktop-port-input {
+  flex: 0 0 auto;
+  width: 76px;
+  padding-left: 8px;
+  padding-right: 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop-pair-code {
+  font-family: var(--rc-mono);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 2px;
+  color: var(--rc-text);
+}
+
+.desktop-pair-state {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.desktop-devices-title {
+  margin-top: 12px;
+}
+
+.desktop-empty-note {
+  margin-top: 0;
+  padding: 14px 12px;
+}
+
+.desktop-page-footer {
+  white-space: normal;
+}
+
+.desktop-sheet-card {
+  margin-top: 4px;
+}
+
+.desktop-sheet-note {
+  padding: 10px 12px 0;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.desktop-sheet-error {
+  padding-top: 6px;
+}
+
+.desktop-sheet-error[hidden] {
+  display: none;
+}
+
+.desktop-sheet-actions {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+
 /* ---------- APRS 网关转发项：图标位留空，标题与上级对齐；描述更紧凑 ---------- */
 .rc-row.rc-row-forward .rc-row-icon-placeholder {
   width: 18px;

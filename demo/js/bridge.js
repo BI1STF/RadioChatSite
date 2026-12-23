@@ -93,6 +93,8 @@
     "device.selfTest": { domain: "device", permission: "write" },
     "device.battery": { domain: "device", permission: "public" },
     "chat.listMessages": { domain: "chat", permission: "public" },
+    "chat.unread.get": { domain: "chat", permission: "public" },
+    "chat.unread.set": { domain: "chat", permission: "write" },
     "chat.sendText": { domain: "chat", permission: "write" },
     "chat.resend": { domain: "chat", permission: "write" },
     "chat.delete": { domain: "chat", permission: "write" },

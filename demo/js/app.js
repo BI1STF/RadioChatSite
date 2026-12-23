@@ -367,6 +367,8 @@
     });
 
     RC.bridge.init().then(function () {
+      // 立即拉取原生持久化的会话已读时间，避免首屏按空记录误报未读
+      RC.unread.init();
       return RC.bridge.call("i18n.getLanguage").catch(function () { return null; });
     }).then(function (lang) {
       if (lang && lang.language) RC.i18n.setLanguage(lang.language, { notifyBridge: false });

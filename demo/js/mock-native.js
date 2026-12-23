@@ -710,6 +710,7 @@
     port: DESKTOP_PORT_DEFAULT,
     pairingCode: "",
     pairingExpiresAt: 0,
+    pairingVoided: false,
     connected: false,
     peerAddress: null,
     activeDeviceId: null
@@ -976,6 +977,7 @@
     for (var i = 0; i < 6; i++) code += String(Math.floor(Math.random() * 10));
     desktopAccess.pairingCode = code;
     desktopAccess.pairingExpiresAt = Date.now() + DESKTOP_PAIRING_TTL;
+    desktopAccess.pairingVoided = false;
     return code;
   }
 
@@ -987,6 +989,8 @@
       address: "http://192.168.1.23:" + desktopAccess.port + "/",
       pairingCode: desktopAccess.pairingCode,
       pairingExpiresAt: desktopAccess.pairingExpiresAt,
+      pairingExpired: desktopAccess.pairingExpiresAt > 0 && desktopAccess.pairingExpiresAt <= Date.now(),
+      pairingVoided: !!desktopAccess.pairingVoided,
       connected: desktopAccess.connected,
       peerAddress: desktopAccess.peerAddress,
       passwordConfigured: lock.passwordConfigured,
@@ -2994,6 +2998,11 @@
   // 方法实现
   // ---------------------------------------------------------------
 
+  // 演示：原生会话已读状态（真机由 UserDefaults / SharedPreferences 持久化，Web 不依赖 localStorage）
+  var chatUnreadMockRaw = (function () {
+    try { return window.localStorage.getItem("rc.chat.unread.mock") || ""; } catch (e) { return ""; }
+  })();
+
   var IMPL = {
     "bridge.handshake": function (params) {
       var manifest = {};
@@ -3488,6 +3497,23 @@
         return new Date(a.timestamp) - new Date(b.timestamp);
       });
       return { messages: sorted.slice(-limit), total: messages.length };
+    },
+
+    "chat.unread.get": function () {
+      return { lastRead: chatUnreadMockRaw };
+    },
+
+    "chat.unread.set": function (params) {
+      var raw = String((params && params.lastRead) || "");
+      if (raw.length > 131072) {
+        throw { code: "INVALID_PARAM", message: "已读记录过大" };
+      }
+      chatUnreadMockRaw = raw;
+      try {
+        if (raw) window.localStorage.setItem("rc.chat.unread.mock", raw);
+        else window.localStorage.removeItem("rc.chat.unread.mock");
+      } catch (e) { /* 隐私模式等场景仅内存生效 */ }
+      return { ok: true };
     },
 
     "chat.sendText": function (params) {

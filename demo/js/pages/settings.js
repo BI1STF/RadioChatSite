@@ -4022,7 +4022,7 @@
       var portDraft = "";
       var loaded = false;
       var wrap = U.el("div", { class: "rc-scrollpad" });
-      var body = U.el("div");
+      var body = U.el("div", { class: "desktop-settings-page" });
       U.append(wrap, [body]);
 
       function errText(err) {
@@ -4219,12 +4219,11 @@
           "<span>" + U.esc(RC.i18n.t("settings.desktop.port")) + "</span></div>" +
           '<div class="rc-row-sub">' + U.esc(RC.i18n.t("settings.desktop.port.hint")) + "</div></div>";
         var portInput = U.el("input", {
-          class: "rc-input",
+          class: "rc-input desktop-port-input",
           type: "number",
           inputmode: "numeric",
           value: portDraft
         });
-        portInput.style.width = "76px";
         portInput.addEventListener("focus", function () { portEditing = true; });
         portInput.addEventListener("blur", function () { portEditing = false; });
         portInput.addEventListener("input", function () {
@@ -4282,18 +4281,23 @@
         }
 
         if (enabled) {
-          // 配对码
-          var pairRow = U.el("div", { class: "rc-row" });
-          var pairText;
-          if (status.pairingVoided) pairText = RC.i18n.t("settings.desktop.pairing.voided");
-          else if (status.pairingExpired) pairText = RC.i18n.t("settings.desktop.pairing.expired");
-          else pairText = status.pairingCode || "--";
+          // 配对码：有效码用等宽大字；过期/作废显示警告状态，操作按钮始终保留
+          var pairRow = U.el("div", { class: "rc-row desktop-pair-row" });
+          var pairInvalid = !!(status.pairingVoided || status.pairingExpired);
+          var pairText = status.pairingVoided
+            ? RC.i18n.t("settings.desktop.pairing.voided")
+            : status.pairingExpired
+              ? RC.i18n.t("settings.desktop.pairing.expired")
+              : (status.pairingCode || "--");
+          var pairValue = U.el("div", {
+            class: "rc-row-value " + (pairInvalid ? "desktop-pair-state is-warning" : "desktop-pair-code"),
+            text: pairText
+          });
           pairRow.innerHTML =
             '<div class="rc-row-grow"><div class="rc-row-label">' + U.icon("key", 18) +
             "<span>" + U.esc(RC.i18n.t("settings.desktop.pairing")) + "</span></div>" +
-            '<div class="rc-row-sub">' + U.esc(RC.i18n.t("settings.desktop.pairing.hint")) + "</div></div>" +
-            '<div class="rc-row-value" style="font-family:var(--rc-mono);font-size:20px;letter-spacing:3px">' +
-            U.esc(pairText) + "</div>";
+            '<div class="rc-row-sub">' + U.esc(RC.i18n.t("settings.desktop.pairing.hint")) + "</div></div>";
+          pairRow.appendChild(pairValue);
           var regen = U.el("button", {
             class: "rc-button",
             type: "button",
@@ -4328,13 +4332,12 @@
 
         body.appendChild(card);
 
-        var deviceTitle = U.el("div", { class: "rc-section-title" });
+        var deviceTitle = U.el("div", { class: "rc-section-title desktop-devices-title" });
         deviceTitle.textContent = RC.i18n.t("settings.desktop.devices");
         body.appendChild(deviceTitle);
         var devicesCard = U.el("div", { class: "rc-card" });
         if (!devices.length) {
-          var emptyDevices = U.el("div", { class: "rc-row-sub" });
-          emptyDevices.style.padding = "14px";
+          var emptyDevices = U.el("div", { class: "rc-row-sub desktop-empty-note" });
           emptyDevices.textContent = devicesLoaded
             ? RC.i18n.t("settings.desktop.devices.empty")
             : "—";
@@ -4365,9 +4368,8 @@
         }
         body.appendChild(devicesCard);
 
-        var footer = U.el("div", { class: "rc-section-footer" });
+        var footer = U.el("div", { class: "rc-section-footer desktop-page-footer" });
         footer.textContent = RC.i18n.t("settings.desktop.footer");
-        footer.style.whiteSpace = "normal";
         body.appendChild(footer);
       }
 
@@ -4416,21 +4418,18 @@
         ctx.closeOverlay();
       })]);
 
-      var card = U.el("div", { class: "rc-card" });
-      card.style.marginTop = "4px";
+      var card = U.el("div", { class: "rc-card desktop-sheet-card" });
 
       function fieldRow(labelKey, placeholderKey) {
-        var row = U.el("div", { class: "rc-row" });
+        var row = U.el("div", { class: "rc-row rc-row-stack" });
         row.innerHTML =
-          '<div class="rc-row-grow"><div class="rc-row-label"><span>' +
-          U.esc(ctx.t(labelKey)) + "</span></div></div>";
+          '<div class="rc-row-label"><span>' + U.esc(ctx.t(labelKey)) + "</span></div>";
         var input = U.el("input", {
           class: "rc-input",
           type: "password",
           autocomplete: "new-password",
           placeholder: ctx.t(placeholderKey)
         });
-        input.style.width = "100%";
         row.appendChild(input);
         card.appendChild(row);
         return input;
@@ -4439,17 +4438,15 @@
       var newInput = fieldRow("settings.desktop.password.new", "settings.desktop.password.placeholder");
       var confirmInput = fieldRow("settings.desktop.password.confirm", "settings.desktop.password.confirmPlaceholder");
 
-      var rule = U.el("div", { class: "rc-row-sub" });
-      rule.style.cssText = "padding: 2px 14px 12px; line-height: 1.5; white-space: normal";
+      var rule = U.el("div", { class: "rc-row-sub desktop-sheet-note" });
       rule.textContent = ctx.t("settings.desktop.password.rule");
       card.appendChild(rule);
 
-      var error = U.el("div", { class: "rc-row-sub is-warning" });
-      error.style.cssText = "padding: 0 14px 12px; line-height: 1.5; white-space: normal; display: none";
+      var error = U.el("div", { class: "rc-row-sub is-warning desktop-sheet-note desktop-sheet-error" });
+      error.hidden = true;
       card.appendChild(error);
 
-      var footer = U.el("div", { class: "rc-btnrow" });
-      footer.style.cssText = "display:flex;gap:10px;margin-top:18px";
+      var footer = U.el("div", { class: "rc-btnrow desktop-sheet-actions" });
       var cancel = U.el("button", { class: "rc-btn rc-btn-block", text: ctx.t("input.cancel") });
       var save = U.el("button", {
         class: "rc-btn rc-btn-primary rc-btn-block",
@@ -4459,8 +4456,8 @@
       U.append(wrap, [card, footer]);
 
       function showError(message) {
-        error.textContent = message;
-        error.style.display = message ? "" : "none";
+        error.textContent = message || "";
+        error.hidden = !message;
       }
 
       cancel.addEventListener("click", function () { ctx.closeOverlay(); });
