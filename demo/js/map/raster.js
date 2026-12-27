@@ -61,6 +61,7 @@
       var stations = [];
       var me = null;
       var selectedCallsign = null;
+      var tracks = [];
 
       // 瓦片缓存：key -> { img, state, attempts, retryAt, lastUsed }
       var tiles = new Map();
@@ -239,7 +240,123 @@
         layers.forEach(function (layer) {
           drawLayer(layer, z, x0, y0, cols, rows, maxIndex, left, top, tilePx);
         });
+        drawTracks(left, top, scale, z);
         drawStations(left, top, scale, z);
+      }
+
+      function drawTrackArrow(x, y, ux, uy, size) {
+        var px = -uy;
+        var py = ux;
+        ctx.beginPath();
+        ctx.moveTo(x + ux * size, y + uy * size);
+        ctx.lineTo(x - ux * size * 0.55 + px * size * 0.55,
+                   y - uy * size * 0.55 + py * size * 0.55);
+        ctx.lineTo(x - ux * size * 0.55 - px * size * 0.55,
+                   y - uy * size * 0.55 - py * size * 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function trackOpacity(ratio, kind) {
+        if (RC.trackSegments) {
+          if (kind === "line" && RC.trackSegments.lineOpacity) return RC.trackSegments.lineOpacity(ratio);
+          if (kind === "dot" && RC.trackSegments.dotOpacity) return RC.trackSegments.dotOpacity(ratio);
+        }
+        return kind === "dot" ? 0.15 + 0.6 * ratio : 0.12 + 0.7 * ratio;
+      }
+
+      function trackSegments(pts) {
+        if (RC.trackSegments && RC.trackSegments.split) {
+          return RC.trackSegments.split(pts, RC.trackSegments.DEFAULT_GAP_MS);
+        }
+        var total = pts.length;
+        return [{ points: pts, ratios: pts.map(function (_, i) { return total > 1 ? i / (total - 1) : 1; }) }];
+      }
+
+      function drawTracks(left, top, scale, z) {
+        if (!tracks.length) return;
+        tracks.forEach(function (track) {
+          var pts = track.points || [];
+          if (!pts.length) return;
+          var color = track.color || "#3b82f6";
+          var style = track.style || "line";
+          var segments = trackSegments(pts);
+          segments.forEach(function (segment, segIndex) {
+            var screen = [];
+            segment.points.forEach(function (pt, index) {
+              var d = toDisplay(pt.lat, pt.lon);
+              var q = project(d.lat, d.lon, z, scale, left, top);
+              if (!q) return;
+              q.ratio = segment.ratios[index];
+              screen.push(q);
+            });
+            if (!screen.length) return;
+            ctx.save();
+            ctx.lineJoin = "round";
+            ctx.lineCap = "round";
+            ctx.strokeStyle = color;
+            if (style === "fade" || style === "fadeDots") {
+              ctx.lineWidth = 2;
+              for (var i = 1; i < screen.length; i++) {
+                ctx.globalAlpha = trackOpacity(screen[i].ratio, "line");
+                ctx.beginPath();
+                ctx.moveTo(screen[i - 1].x, screen[i - 1].y);
+                ctx.lineTo(screen[i].x, screen[i].y);
+                ctx.stroke();
+              }
+            } else if (screen.length >= 2) {
+              ctx.globalAlpha = style === "dots" ? 0.38 : style === "arrows" ? 0.32 : 0.7;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(screen[0].x, screen[0].y);
+              for (var j = 1; j < screen.length; j++) ctx.lineTo(screen[j].x, screen[j].y);
+              ctx.stroke();
+            }
+            ctx.fillStyle = color;
+            if (style === "dots" || style === "fadeDots") {
+              var lastX = null;
+              var lastY = null;
+              screen.forEach(function (pt) {
+                if (lastX != null && Math.abs(pt.x - lastX) + Math.abs(pt.y - lastY) < 9) return;
+                ctx.globalAlpha = style === "fadeDots" ? trackOpacity(pt.ratio, "dot") : 0.55;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+                lastX = pt.x;
+                lastY = pt.y;
+              });
+            }
+            if (style === "arrows" && screen.length >= 2) {
+              ctx.globalAlpha = 0.75;
+              var prevX = -Infinity;
+              var prevY = -Infinity;
+              for (var k = 1; k < screen.length - 1; k++) {
+                var a = screen[k - 1];
+                var b = screen[k];
+                var dx = b.x - a.x;
+                var dy = b.y - a.y;
+                var len = Math.sqrt(dx * dx + dy * dy);
+                if (len < 2) continue;
+                if (Math.abs(b.x - prevX) + Math.abs(b.y - prevY) < 12) continue;
+                drawTrackArrow(b.x, b.y, dx / len, dy / len, 5.5);
+                prevX = b.x;
+                prevY = b.y;
+              }
+              if (segIndex === segments.length - 1) {
+                var ea = screen[screen.length - 2];
+                var eb = screen[screen.length - 1];
+                var ex = eb.x - ea.x;
+                var ey = eb.y - ea.y;
+                var elen = Math.sqrt(ex * ex + ey * ey);
+                if (elen > 2) {
+                  ctx.globalAlpha = 0.9;
+                  drawTrackArrow(eb.x, eb.y, ex / elen, ey / elen, 7);
+                }
+              }
+            }
+            ctx.restore();
+          });
+        });
       }
 
       function drawLayer(layer, z, x0, y0, cols, rows, maxIndex, left, top, tilePx) {
@@ -309,7 +426,7 @@
       function project(lat, lon, z, scale, left, top) {
         var x = V.lonToWorldX(lon, z - 1) * scale - left;
         var y = V.latToWorldY(lat, z - 1) * scale - top;
-        if (x < -32 || y < -32 || x > state.width + 32 || y > state.height + 32) return null;
+        if (x < -2000 || y < -2000 || x > state.width + 2000 || y > state.height + 2000) return null;
         return { x: x, y: y };
       }
 
@@ -505,6 +622,10 @@
         },
         setSelected: function (callsign) {
           selectedCallsign = callsign;
+          schedule();
+        },
+        setTracks: function (list) {
+          tracks = list || [];
           schedule();
         },
         setRotation: function () { /* 栅格模式固定正北朝上 */ },

@@ -1906,8 +1906,23 @@
   }
 
 
+  /** 在线/离线轨迹公用：取时间进度（优先时间戳，缺失退回点序号） */
+  function trackRatios(points) {
+    if (RC.trackSegments && RC.trackSegments.ratios) return RC.trackSegments.ratios(points);
+    var total = points.length;
+    return points.map(function (_, index) { return total > 1 ? index / (total - 1) : 1; });
+  }
+
+  function trackOpacity(ratio, kind) {
+    if (RC.trackSegments) {
+      if (kind === "line" && RC.trackSegments.lineOpacity) return RC.trackSegments.lineOpacity(ratio);
+      if (kind === "dot" && RC.trackSegments.dotOpacity) return RC.trackSegments.dotOpacity(ratio);
+    }
+    return kind === "dot" ? 0.15 + 0.6 * ratio : 0.12 + 0.7 * ratio;
+  }
+
   /** 在折线上按固定间距取箭头位置（含末端），避免 SVG marker 在拐点处偏移 */
-  function trackArrowPoints(points) {
+  function trackArrowPoints(points, includeEnd) {
     if (points.length < 2) return [];
     var spacing = 56;
     var arrows = [];
@@ -1933,7 +1948,7 @@
     }
     var last = arrows[arrows.length - 1];
     var end = points[points.length - 1];
-    if (!last || Math.hypot(last.x - end.x, last.y - end.y) > 12) {
+    if (includeEnd !== false && (!last || Math.hypot(last.x - end.x, last.y - end.y) > 12)) {
       var prev = points[points.length - 2];
       arrows.push({
         x: end.x,
@@ -1951,102 +1966,115 @@
     var ns = "http://www.w3.org/2000/svg";
     ids.forEach(function (callsign, index) {
       var item = trackItems[callsign];
-      var points = (item.points || []).map(function (point) {
-        var dp = desktopToDisplay(point.lat, point.lon);
-        var p = project(dp.lat, dp.lon, z);
-        return { x: p.x - originX, y: p.y - originY };
-      }).filter(function (point) {
-        return isFinite(point.x) && isFinite(point.y);
-      });
-      if (points.length < 2) return;
+      var rawPoints = item.points || [];
+      if (!rawPoints.length) return;
       var color = trackColorOf(callsign);
       var style = trackStyle;
-      var stroke = color;
-      var opacity = style === "dots" ? 0.38 : style === "arrows" ? 0.35 : 0.85;
+      var segments = (RC.trackSegments && RC.trackSegments.split
+        ? RC.trackSegments.split(rawPoints, RC.trackSegments.DEFAULT_GAP_MS)
+        : [{ points: rawPoints, ratios: trackRatios(rawPoints) }]
+      ).map(function (segment) {
+        return {
+          points: segment.points.map(function (point, pointIndex) {
+            var dp = desktopToDisplay(point.lat, point.lon);
+            var p = project(dp.lat, dp.lon, z);
+            return {
+              x: p.x - originX,
+              y: p.y - originY,
+              ratio: segment.ratios[pointIndex]
+            };
+          }).filter(function (point) {
+            return isFinite(point.x) && isFinite(point.y);
+          })
+        };
+      }).filter(function (segment) { return segment.points.length > 0; });
+      if (!segments.length) return;
 
-      if (style === "fade" || style === "fadeDots") {
-        var gradId = "desk-track-grad-" + index;
-        var defs = document.createElementNS(ns, "defs");
-        var grad = document.createElementNS(ns, "linearGradient");
-        grad.setAttribute("id", gradId);
-        grad.setAttribute("gradientUnits", "userSpaceOnUse");
-        grad.setAttribute("x1", points[0].x.toFixed(1));
-        grad.setAttribute("y1", points[0].y.toFixed(1));
-        grad.setAttribute("x2", points[points.length - 1].x.toFixed(1));
-        grad.setAttribute("y2", points[points.length - 1].y.toFixed(1));
-        [
-          { offset: "0", opacity: "0.12" },
-          { offset: "1", opacity: "0.9" }
-        ].forEach(function (spec) {
-          var stop = document.createElementNS(ns, "stop");
-          stop.setAttribute("offset", spec.offset);
-          stop.setAttribute("stop-color", color);
-          stop.setAttribute("stop-opacity", spec.opacity);
-          grad.appendChild(stop);
+      // 渐隐线：按整条轨迹的时间进度逐段描边，不再依赖首尾直线渐变
+      if ((style === "fade" || style === "fadeDots") && segments.some(function (segment) {
+        return segment.points.length >= 2;
+      })) {
+        segments.forEach(function (segment) {
+          for (var i = 1; i < segment.points.length; i++) {
+            var a = segment.points[i - 1];
+            var b = segment.points[i];
+            var lineSeg = document.createElementNS(ns, "line");
+            lineSeg.setAttribute("class", "desk-track-line");
+            lineSeg.setAttribute("x1", a.x.toFixed(1));
+            lineSeg.setAttribute("y1", a.y.toFixed(1));
+            lineSeg.setAttribute("x2", b.x.toFixed(1));
+            lineSeg.setAttribute("y2", b.y.toFixed(1));
+            lineSeg.style.stroke = color;
+            lineSeg.style.strokeWidth = "2px";
+            lineSeg.style.opacity = String(trackOpacity(b.ratio, "line"));
+            lineSeg.style.strokeLinecap = "round";
+            el.trackLayer.appendChild(lineSeg);
+          }
         });
-        defs.appendChild(grad);
-        el.trackLayer.appendChild(defs);
-        stroke = "url(#" + gradId + ")";
-        opacity = 1;
+      } else {
+        segments.forEach(function (segment) {
+          if (segment.points.length < 2) return;
+          var line = document.createElementNS(ns, "polyline");
+          line.setAttribute("class", "desk-track-line");
+          line.setAttribute("points", segment.points.map(function (point) {
+            return point.x.toFixed(1) + "," + point.y.toFixed(1);
+          }).join(" "));
+          line.style.stroke = color;
+          line.style.fill = "none";
+          line.style.strokeWidth = "2px";
+          line.style.opacity = String(style === "dots" ? 0.38 : style === "arrows" ? 0.35 : 0.85);
+          line.style.strokeLinecap = "round";
+          line.style.strokeLinejoin = "round";
+          el.trackLayer.appendChild(line);
+        });
       }
-
-      var pointText = points.map(function (point) {
-        return point.x.toFixed(1) + "," + point.y.toFixed(1);
-      }).join(" ");
-
-      // 线条本体：dots 为淡底线，fade/fadeDots 为渐变线
-      var line = document.createElementNS(ns, "polyline");
-      line.setAttribute("class", "desk-track-line");
-      line.setAttribute("points", pointText);
-      line.style.stroke = stroke;
-      line.style.fill = "none";
-      line.style.strokeWidth = "2px";
-      line.style.opacity = String(opacity);
-      line.style.strokeLinecap = "round";
-      line.style.strokeLinejoin = "round";
-      el.trackLayer.appendChild(line);
 
       // 点线 / 渐隐点线：只在有位置信息的轨迹点画圆点（与移动端一致）
       if (style === "dots" || style === "fadeDots") {
-        var lastDotX = null;
-        var lastDotY = null;
-        points.forEach(function (point, pointIndex) {
-          if (lastDotX != null && Math.abs(point.x - lastDotX) + Math.abs(point.y - lastDotY) < 9) return;
-          var dot = document.createElementNS(ns, "circle");
-          dot.setAttribute("class", "desk-track-dot");
-          dot.setAttribute("cx", point.x.toFixed(1));
-          dot.setAttribute("cy", point.y.toFixed(1));
-          dot.setAttribute("r", "2.2");
-          dot.style.fill = color;
-          dot.style.opacity = style === "fadeDots"
-            ? String((0.15 + 0.6 * (pointIndex / (points.length - 1))).toFixed(3))
-            : "0.55";
-          el.trackLayer.appendChild(dot);
-          lastDotX = point.x;
-          lastDotY = point.y;
+        segments.forEach(function (segment) {
+          var lastDotX = null;
+          var lastDotY = null;
+          segment.points.forEach(function (point) {
+            if (lastDotX != null && Math.abs(point.x - lastDotX) + Math.abs(point.y - lastDotY) < 9) return;
+            var dot = document.createElementNS(ns, "circle");
+            dot.setAttribute("class", "desk-track-dot");
+            dot.setAttribute("cx", point.x.toFixed(1));
+            dot.setAttribute("cy", point.y.toFixed(1));
+            dot.setAttribute("r", "2.2");
+            dot.style.fill = color;
+            dot.style.opacity = style === "fadeDots"
+              ? String(trackOpacity(point.ratio, "dot").toFixed(3))
+              : "0.55";
+            el.trackLayer.appendChild(dot);
+            lastDotX = point.x;
+            lastDotY = point.y;
+          });
         });
       }
 
       if (style === "arrows") {
-        trackArrowPoints(points).forEach(function (arrow) {
-          var dx = Math.cos(arrow.angle);
-          var dy = Math.sin(arrow.angle);
-          var nx = -dy * 2.6;
-          var ny = dx * 2.6;
-          var tipX = arrow.x + dx * 5;
-          var tipY = arrow.y + dy * 5;
-          var baseX = arrow.x - dx * 3.4;
-          var baseY = arrow.y - dy * 3.4;
-          var head = document.createElementNS(ns, "polygon");
-          head.setAttribute("class", "desk-track-arrow");
-          head.setAttribute("points", [
-            tipX.toFixed(1) + "," + tipY.toFixed(1),
-            (baseX + nx).toFixed(1) + "," + (baseY + ny).toFixed(1),
-            (baseX - nx).toFixed(1) + "," + (baseY - ny).toFixed(1)
-          ].join(" "));
-          head.style.fill = color;
-          head.style.opacity = "0.92";
-          el.trackLayer.appendChild(head);
+        segments.forEach(function (segment, segIndex) {
+          if (segment.points.length < 2) return;
+          trackArrowPoints(segment.points, segIndex === segments.length - 1).forEach(function (arrow) {
+            var dx = Math.cos(arrow.angle);
+            var dy = Math.sin(arrow.angle);
+            var nx = -dy * 2.6;
+            var ny = dx * 2.6;
+            var tipX = arrow.x + dx * 5;
+            var tipY = arrow.y + dy * 5;
+            var baseX = arrow.x - dx * 3.4;
+            var baseY = arrow.y - dy * 3.4;
+            var head = document.createElementNS(ns, "polygon");
+            head.setAttribute("class", "desk-track-arrow");
+            head.setAttribute("points", [
+              tipX.toFixed(1) + "," + tipY.toFixed(1),
+              (baseX + nx).toFixed(1) + "," + (baseY + ny).toFixed(1),
+              (baseX - nx).toFixed(1) + "," + (baseY - ny).toFixed(1)
+            ].join(" "));
+            head.style.fill = color;
+            head.style.opacity = "0.92";
+            el.trackLayer.appendChild(head);
+          });
         });
       }
     });

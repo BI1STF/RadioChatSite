@@ -1,0 +1,49 @@
+name: Publish Releases
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create or update GitHub Releases for downloads/<version>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -d downloads ]; then
+            echo "No downloads directory; skip."
+            exit 0
+          fi
+          for DIR in downloads/*/; do
+            [ -d "$DIR" ] || continue
+            TAG="$(basename "$DIR")"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "Release $TAG exists; uploading files."
+              gh release upload "$TAG" "$DIR"* --clobber
+            else
+              echo "Creating release $TAG"
+              gh release create "$TAG" "$DIR"* --target "$GITHUB_SHA" --title "$TAG" --notes "RadioChat ${TAG}"
+            fi
+          done
+          LATEST="$(ls -1 downloads | sort -V | tail -n1)"
+          for DIR in downloads/*/; do
+            [ -d "$DIR" ] || continue
+            NAME="$(basename "$DIR")"
+            if [ "$NAME" = "$LATEST" ]; then
+              gh release edit "$NAME" --latest
+            else
+              gh release edit "$NAME" --latest=false
+            fi
+          done

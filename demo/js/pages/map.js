@@ -2376,105 +2376,145 @@
         return 2 * R * Math.asin(Math.sqrt(h));
       }
 
-      /** 在线底图：线条数据（渐隐样式拆成短线段，按段透明度绘制） */
+      /** 轨迹时间进度：优先按时间戳，缺失时退回点序号 */
+      function trackRatios(pts) {
+        if (RC.trackSegments && RC.trackSegments.ratios) return RC.trackSegments.ratios(pts);
+        var total = pts.length;
+        return pts.map(function (_, index) { return total > 1 ? index / (total - 1) : 1; });
+      }
+
+      function trackOpacity(ratio, kind) {
+        if (RC.trackSegments) {
+          if (kind === "line" && RC.trackSegments.lineOpacity) return RC.trackSegments.lineOpacity(ratio);
+          if (kind === "dot" && RC.trackSegments.dotOpacity) return RC.trackSegments.dotOpacity(ratio);
+        }
+        return kind === "dot" ? 0.15 + 0.6 * ratio : 0.12 + 0.7 * ratio;
+      }
+
+      /** 按时间断档把轨迹拆成连续片段；跨断档不连线（避免过夜位置跨城拉线） */
+      function trackSegments(pts) {
+        if (RC.trackSegments && RC.trackSegments.split) {
+          return RC.trackSegments.split(pts, RC.trackSegments.DEFAULT_GAP_MS);
+        }
+        return [{ points: pts || [], ratios: trackRatios(pts || []) }];
+      }
+
+      /** 在线底图：线条数据（按时间断档分段；渐隐样式按段透明度绘制） */
       function trackGeoJSON(list) {
         var features = [];
         (list || []).forEach(function (track) {
           var pts = track.points || [];
           if (pts.length < 2) return;
           var color = track.color;
-          if (trackStyle === "fade" || trackStyle === "fadeDots") {
-            for (var i = 1; i < pts.length; i++) {
-              var prev = displayPoint(pts[i - 1].lat, pts[i - 1].lon);
-              var cur = displayPoint(pts[i].lat, pts[i].lon);
-              features.push({
-                type: "Feature",
-                properties: {
-                  callsign: track.callsign,
-                  color: color,
-                  opacity: 0.12 + 0.7 * (i / (pts.length - 1))
-                },
-                geometry: {
-                  type: "LineString",
-                  coordinates: [[prev.lon, prev.lat], [cur.lon, cur.lat]]
-                }
-              });
+          trackSegments(pts).forEach(function (segment) {
+            var segmentPts = segment.points;
+            if (!segmentPts.length) return;
+            if (trackStyle === "fade" || trackStyle === "fadeDots") {
+              if (segmentPts.length < 2) return;
+              for (var i = 1; i < segmentPts.length; i++) {
+                var prev = displayPoint(segmentPts[i - 1].lat, segmentPts[i - 1].lon);
+                var cur = displayPoint(segmentPts[i].lat, segmentPts[i].lon);
+                features.push({
+                  type: "Feature",
+                  properties: {
+                    callsign: track.callsign,
+                    color: color,
+                    opacity: trackOpacity(segment.ratios[i], "line")
+                  },
+                  geometry: {
+                    type: "LineString",
+                    coordinates: [[prev.lon, prev.lat], [cur.lon, cur.lat]]
+                  }
+                });
+              }
+              return;
             }
-            return;
-          }
-          features.push({
-            type: "Feature",
-            properties: {
-              callsign: track.callsign,
-              color: color,
-              opacity: trackStyle === "dots" ? 0.38 : trackStyle === "arrows" ? 0.32 : 0.72
-            },
-            geometry: { type: "LineString", coordinates: pts.map(function (pt) {
-              var p = displayPoint(pt.lat, pt.lon);
-              return [p.lon, p.lat];
-            }) }
+            if (segmentPts.length < 2) return;
+            features.push({
+              type: "Feature",
+              properties: {
+                callsign: track.callsign,
+                color: color,
+                opacity: trackStyle === "dots" ? 0.38 : trackStyle === "arrows" ? 0.32 : 0.72
+              },
+              geometry: { type: "LineString", coordinates: segmentPts.map(function (pt) {
+                var p = displayPoint(pt.lat, pt.lon);
+                return [p.lon, p.lat];
+              }) }
+            });
           });
         });
         return { type: "FeatureCollection", features: features };
       }
 
-      /** 在线底图：方向箭头（逐点样式按距离抽稀，其余只画末端） */
+      /** 在线底图：方向箭头（逐点样式按距离抽稀，其余只画末端；按断档分段） */
       function trackArrowGeoJSON(list) {
         var features = [];
         (list || []).forEach(function (track) {
           var pts = track.points || [];
           if (pts.length < 2) return;
           var color = track.color;
-          if (trackStyle === "arrows") {
-            var last = pts[0];
-            for (var i = 1; i < pts.length - 1; i++) {
-              if (trackDistance(last, pts[i]) < 40) continue;
-              var arrowPoint = displayPoint(pts[i].lat, pts[i].lon);
+          var segments = trackSegments(pts);
+          segments.forEach(function (segment, segIndex) {
+            var segmentPts = segment.points;
+            if (!segmentPts.length) return;
+            if (trackStyle === "arrows" && segmentPts.length >= 2) {
+              var last = segmentPts[0];
+              var arrowLimit = segIndex === segments.length - 1
+                ? segmentPts.length - 1 : segmentPts.length;
+              for (var i = 1; i < arrowLimit; i++) {
+                if (trackDistance(last, segmentPts[i]) < 40) continue;
+                var arrowPoint = displayPoint(segmentPts[i].lat, segmentPts[i].lon);
+                features.push({
+                  type: "Feature",
+                  properties: {
+                    color: color,
+                    bearing: trackBearing(segmentPts[i - 1], segmentPts[i]),
+                    size: 0.5
+                  },
+                  geometry: { type: "Point", coordinates: [arrowPoint.lon, arrowPoint.lat] }
+                });
+                last = segmentPts[i];
+              }
+            }
+            if (segIndex === segments.length - 1 && segmentPts.length >= 2) {
+              var end = segmentPts[segmentPts.length - 1];
+              var endPoint = displayPoint(end.lat, end.lon);
               features.push({
                 type: "Feature",
                 properties: {
                   color: color,
-                  bearing: trackBearing(pts[i - 1], pts[i]),
-                  size: 0.5
+                  bearing: trackBearing(segmentPts[segmentPts.length - 2], end),
+                  size: 0.68
                 },
-                geometry: { type: "Point", coordinates: [arrowPoint.lon, arrowPoint.lat] }
+                geometry: { type: "Point", coordinates: [endPoint.lon, endPoint.lat] }
               });
-              last = pts[i];
             }
-          }
-          var end = pts[pts.length - 1];
-          var endPoint = displayPoint(end.lat, end.lon);
-          features.push({
-            type: "Feature",
-            properties: {
-              color: color,
-              bearing: trackBearing(pts[pts.length - 2], end),
-              size: 0.68
-            },
-            geometry: { type: "Point", coordinates: [endPoint.lon, endPoint.lat] }
           });
         });
         return { type: "FeatureCollection", features: features };
       }
 
-      /** 在线底图：点线样式的采样点（渐隐点线时圆点也带透明度） */
+      /** 在线底图：点线样式的采样点（渐隐点线时圆点按时间变淡；断档处不连接） */
       function trackDotsGeoJSON(list) {
         var features = [];
         var fade = trackStyle === "fadeDots";
         (list || []).forEach(function (track) {
           var pts = track.points || [];
-          var last = null;
-          pts.forEach(function (pt, index) {
-            if (last && trackDistance(last, pt) < 40) return;
-            var properties = { color: track.color };
-            if (fade) properties.opacity = 0.15 + 0.6 * (index / Math.max(1, pts.length - 1));
-            var dotPoint = displayPoint(pt.lat, pt.lon);
-            features.push({
-              type: "Feature",
-              properties: properties,
-              geometry: { type: "Point", coordinates: [dotPoint.lon, dotPoint.lat] }
+          trackSegments(pts).forEach(function (segment) {
+            var last = null;
+            segment.points.forEach(function (pt, index) {
+              if (last && trackDistance(last, pt) < 40) return;
+              var properties = { color: track.color };
+              if (fade) properties.opacity = trackOpacity(segment.ratios[index], "dot");
+              var dotPoint = displayPoint(pt.lat, pt.lon);
+              features.push({
+                type: "Feature",
+                properties: properties,
+                geometry: { type: "Point", coordinates: [dotPoint.lon, dotPoint.lat] }
+              });
+              last = pt;
             });
-            last = pt;
           });
         });
         return { type: "FeatureCollection", features: features };

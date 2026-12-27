@@ -264,13 +264,38 @@
       c.fill();
     }
 
+    /** 按时间断档拆分轨迹，并为每个点计算全局渐隐进度（0..1） */
+    function trackSegments(pts) {
+      var api = RC.trackSegments;
+      if (api && api.split) return api.split(pts, api.DEFAULT_GAP_MS);
+      var total = pts.length;
+      return [{
+        points: pts,
+        ratios: pts.map(function (_, index) { return total > 1 ? index / (total - 1) : 1; })
+      }].filter(function (seg) { return seg.points.length > 0; });
+    }
+
+    function lineOpacity(ratio) {
+      if (RC.trackSegments && RC.trackSegments.lineOpacity) {
+        return RC.trackSegments.lineOpacity(ratio);
+      }
+      return 0.12 + 0.7 * ratio;
+    }
+
+    function dotOpacity(ratio) {
+      if (RC.trackSegments && RC.trackSegments.dotOpacity) {
+        return RC.trackSegments.dotOpacity(ratio);
+      }
+      return 0.15 + 0.6 * ratio;
+    }
+
     function drawTrackLine(c, screen, style, color) {
       if (style === "fade" || style === "fadeDots") {
-        // 渐隐：逐段绘制，越旧越淡
+        // 渐隐：逐段绘制，按整条轨迹的时间进度由淡到深
         c.strokeStyle = color;
         c.lineWidth = 2;
         for (var i = 1; i < screen.length; i++) {
-          c.globalAlpha = 0.12 + 0.7 * (i / (screen.length - 1));
+          c.globalAlpha = lineOpacity(screen[i].ratio);
           c.beginPath();
           c.moveTo(screen[i - 1].x, screen[i - 1].y);
           c.lineTo(screen[i].x, screen[i].y);
@@ -288,14 +313,14 @@
       c.stroke();
     }
 
-    /** 点线样式：在采样点上画小圆点；fade 时圆点也随时间变淡 */
+    /** 点线样式：在采样点上画小圆点；fade 时圆点按时间变淡 */
     function drawTrackDots(c, screen, color, fade) {
       c.fillStyle = color;
       var lastX = null;
       var lastY = null;
-      screen.forEach(function (pt, index) {
+      screen.forEach(function (pt) {
         if (lastX != null && Math.abs(pt.x - lastX) + Math.abs(pt.y - lastY) < 9) return;
-        c.globalAlpha = fade ? 0.15 + 0.6 * (index / (screen.length - 1)) : 0.55;
+        c.globalAlpha = fade ? dotOpacity(pt.ratio) : 0.55;
         c.beginPath();
         c.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
         c.fill();
@@ -324,7 +349,7 @@
       }
     }
 
-    /** 轨迹末端用略大的箭头表示当前运动方向（不画文字） */
+    /** 末端用略大的箭头表示当前运动方向（不画文字） */
     function drawTrackEnd(c, screen, color) {
       var a = screen[screen.length - 2];
       var b = screen[screen.length - 1];
@@ -337,29 +362,37 @@
       drawArrowHead(c, b.x, b.y, dx / len, dy / len, 7);
     }
 
-    /** 绘制台站历史轨迹：折线 + 方位箭头（样式见 map.track.style.*） */
+    /** 绘制台站历史轨迹：按时间断档分段绘制折线 + 方位箭头 */
     function drawTracks(c, p, w, h) {
       if (!tracks.length) return;
       tracks.forEach(function (track) {
         var pts = track.points || [];
-        if (pts.length < 2) return;
+        if (!pts.length) return;
         var color = track.color || "#3b82f6";
         var style = track.style || "line";
-        var screen = [];
-        pts.forEach(function (pt) {
-          var q = project(pt.lat, pt.lon);
-          if (q.x < -2000 || q.x > w + 2000 || q.y < -2000 || q.y > h + 2000) return;
-          screen.push(q);
+        var segments = trackSegments(pts);
+        segments.forEach(function (segment, segIndex) {
+          var screen = [];
+          segment.points.forEach(function (pt, index) {
+            var q = project(pt.lat, pt.lon);
+            if (q.x < -2000 || q.x > w + 2000 || q.y < -2000 || q.y > h + 2000) return;
+            q.ratio = segment.ratios[index];
+            screen.push(q);
+          });
+          if (!screen.length) return;
+          c.save();
+          c.lineJoin = "round";
+          c.lineCap = "round";
+          if (screen.length >= 2) {
+            drawTrackLine(c, screen, style, color);
+            if (style === "arrows") drawTrackArrows(c, screen, color);
+            if (segIndex === segments.length - 1) drawTrackEnd(c, screen, color);
+          }
+          if (style === "dots" || style === "fadeDots") {
+            drawTrackDots(c, screen, color, style === "fadeDots");
+          }
+          c.restore();
         });
-        if (screen.length < 2) return;
-        c.save();
-        c.lineJoin = "round";
-        c.lineCap = "round";
-        drawTrackLine(c, screen, style, color);
-        if (style === "dots" || style === "fadeDots") drawTrackDots(c, screen, color, style === "fadeDots");
-        if (style === "arrows") drawTrackArrows(c, screen, color);
-        drawTrackEnd(c, screen, color);
-        c.restore();
       });
     }
 
