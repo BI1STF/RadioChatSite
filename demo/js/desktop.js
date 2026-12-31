@@ -1260,6 +1260,16 @@
     return modes.indexOf("online") >= 0 ? "online" : "grid";
   }
 
+  /** 记住用户手动选择的 PC 地图模式，下次打开沿用 */
+  function rememberDesktopMapMode(modeName) {
+    if (mapSettings) mapSettings.activeProvider = modeName;
+    RC.bridge.call("map.settings.set", { activeProvider: modeName })
+      .then(function (res) {
+        if (res && res.activeProvider) mapSettings = res;
+      })
+      .catch(function () { /* 保持当前会话选择 */ });
+  }
+
   function desktopProviderLabel(modeName) {
     if (modeName === "online") return t("map.mode.tianditu");
     if (modeName && modeName.indexOf("custom:") === 0) {
@@ -1393,6 +1403,7 @@
       button.addEventListener("click", function () {
         if (entry.disabled) return;
         desktopMapMode = entry.mode;
+        rememberDesktopMapMode(entry.mode);
         renderMap();
       });
       el.mapProviderChips.appendChild(button);
@@ -8071,8 +8082,13 @@
       renderRadioStatus();
     });
     RC.bridge.on("chat.onMessage", function (payload) {
+      var message = payload && payload.message;
       loadChat();
-      if (payload && payload.message && payload.message.messageType === "image") loadImages();
+      if (message && message.messageType === "image") loadImages();
+      // 收到入站消息时提示用户：当前不在会话页或不在对应会话也要可见（对齐移动端跨页提示）
+      if (message && message.direction === "rx" && !(view === "chat" && inCurrentChat(message))) {
+        toast(t("web.msg.received"));
+      }
     });
     RC.bridge.on("chat.onStatus", function (payload) {
       if (payload && payload.busy === undefined) loadChat();

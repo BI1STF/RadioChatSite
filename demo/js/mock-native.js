@@ -2235,8 +2235,18 @@
   // heading 为手机朝向（正北 0°，顺时针），演示台固定 42° 便于观察
   // 演示用地图 provider 状态（开关展开、审图号展示）
   var mapSettings = {
-    // 演示台默认启用在线底图，便于验证离线区域下载流程
-    activeProvider: "online",
+    // 演示台默认启用在线底图，便于验证离线区域下载流程；
+    // 用户选择的模式持久化到 localStorage 模拟原生 MapSettingsStore
+    activeProvider: (function () {
+      try {
+        var saved = window.localStorage.getItem("rc.map.activeProvider.mock") || "";
+        if (saved === "grid" || saved === "overview" || saved === "online" ||
+            saved.indexOf("custom:") === 0) {
+          return saved;
+        }
+      } catch (e) { /* 演示台忽略 */ }
+      return "online";
+    })(),
     tiandituEnabled: true,
     hasKey: true,
     validatedAt: Date.now(),
@@ -4452,6 +4462,14 @@
     "map.settings.set": function (params) {
       params = params || {};
       var structural = false;
+      if (typeof params.activeProvider === "string") {
+        var active = params.activeProvider;
+        if (active === "grid" || active === "overview" || active === "online" ||
+            active.indexOf("custom:") === 0) {
+          mapSettings.activeProvider = active;
+          structural = true;
+        }
+      }
       if (params.provider === "tianditu" && typeof params.enabled === "boolean") {
         mapSettings.tiandituEnabled = params.enabled;
         if (!params.enabled && mapSettings.activeProvider === "online") mapSettings.activeProvider = "grid";
@@ -4548,6 +4566,9 @@
         structural = true;
       }
 
+      try {
+        window.localStorage.setItem("rc.map.activeProvider.mock", mapSettings.activeProvider);
+      } catch (e) { /* 演示台忽略 */ }
       var snapshot = mapSettingsSnapshot();
       if (structural) push("map.onSettingsChanged", snapshot);
       return snapshot;

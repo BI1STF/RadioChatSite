@@ -85,6 +85,8 @@
   var lastMessages = null;
   /** 原生已读状态回来前发生的已读动作，初始化完成后合并 */
   var pendingRead = {};
+  /** 当前打开的会话页：null 表示未停留在会话页；空串表示 ALL 广播；其余为私聊基呼号 */
+  var activeChatSession = null;
 
   function persist(syncRemote) {
     writeJson(LAST_READ_KEY, lastRead);
@@ -199,12 +201,18 @@
       recalc(lastMessages);
     },
 
+    /** 会话页挂载/离开时记录当前会话（null = 未停留在会话页），供全局未读与提示判断 */
+    setActiveSession: function (session) {
+      activeChatSession = session == null ? null : baseOf(session);
+    },
+
     /** 收到一条入站消息：定向且不是当前打开的会话则累加 */
-    onIncoming: function (message, activeSession) {
+    onIncoming: function (message, explicitActiveSession) {
       var session = sessionOf(message);
       if (!session) return;
+      var viewing = arguments.length > 1 ? explicitActiveSession : activeChatSession;
       var touchedRead = false;
-      if (session === baseOf(activeSession)) {
+      if (viewing !== null && session === baseOf(viewing)) {
         RC.unread._touchRead(session, Date.now());
         counts[session] = 0;
         touchedRead = true;

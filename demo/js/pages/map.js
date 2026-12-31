@@ -1123,7 +1123,7 @@
 
         Array.prototype.forEach.call(topbar.querySelectorAll("[data-mode]"), function (button) {
           button.addEventListener("click", function () {
-            setMode(button.getAttribute("data-mode"));
+            setMode(button.getAttribute("data-mode"), true);
           });
         });
         updateTopbarState();
@@ -1422,8 +1422,7 @@
       }
 
       function followSelfMovement(previous, next) {
-        if (!previous || !next || mapInteracting || mapMoving) return;
-        if (onlineMap && onlineMap.isMoving && onlineMap.isMoving()) return;
+        if (!previous || !next || mapGestureActive()) return;
         if (!validPoint(previous.latitude, previous.longitude) ||
             !validPoint(next.latitude, next.longitude)) return;
         if (!selfInFollowZone(previous.latitude, previous.longitude)) return;
@@ -1722,7 +1721,7 @@
               stuckCheckTimer = global.setTimeout(function () {
                 stuckCheckTimer = null;
                 if (!onlineMap || !onlineMap.style) return;
-                if (onlineMap.isMoving()) {
+                if (mapGestureActive()) {
                   if (attempt < 5) scheduleStuckRetry(attempt);
                   return;
                 }
@@ -1758,11 +1757,16 @@
             });
             onlineTileHits = 0;
             onlineMap.on("zoom", function () {
+              mapMoving = true;
+              mapMovingAt = Date.now();
               rememberOnlineView();
               scheduleHudUpdate();
               scheduleOnlineSector();
             });
             onlineMap.on("move", function () {
+              // 记录最后一次相机移动时间：手势状态滞留时据此超时清理
+              mapMoving = true;
+              mapMovingAt = Date.now();
               rememberOnlineView();
               scheduleHudUpdate();
               scheduleOnlineSector();
@@ -2165,7 +2169,18 @@
         setMode("grid");
       }
 
-      function setMode(next) {
+      /** 记住用户手动选择的底图模式，下次进入地图页沿用 */
+      function rememberActiveProvider(provider) {
+        if (!settings) return;
+        settings.activeProvider = provider;
+        ctx.bridge.call("map.settings.set", { activeProvider: provider })
+          .then(function (res) {
+            if (res && res.activeProvider) settings.activeProvider = res.activeProvider;
+          })
+          .catch(function () {});
+      }
+
+      function setMode(next, persist) {
         if (next === "overview" && !OVERVIEW_ENABLED) next = "grid";
         if (isOnlineMode(next) && !providerAvailable(next)) next = "grid";
         if (next !== "grid" && next !== "overview" && next !== "online" && !isOnlineMode(next)) return;
@@ -2173,6 +2188,7 @@
         mode = next;
         onlinePanelOpen = false;
         layerPanelOpen = false;
+        if (persist) rememberActiveProvider(next);
         applyMode();
         renderControls();
         renderList();
@@ -2947,9 +2963,61 @@
       var pendingSelfSnapshot = null;
       // MapLibre 的相机是否在移动（含惯性）；与手指是否按下分开记录
       var mapMoving = false;
+      // 最近一次相机移动事件时间：用于识别 MapLibre 手势状态滞留（例如丢失 touchend）
+      var mapMovingAt = 0;
+      var mapStopping = false;
+      var pendingSelfFlushTimer = null;
+
+      function settleStaleMapInteraction(now) {
+        now = now || Date.now();
+        if (mapInteracting && mapInteractionAt && now - mapInteractionAt > 3000) {
+          mapPointers = {};
+          mapInteracting = false;
+          mapInteractionAt = 0;
+        }
+      }
+
+      /** 地图相机或手指是否仍在交互；超时未收到新事件视为状态滞留并清理，避免永久跳过刷新 */
+      function mapGestureActive(now) {
+        if (mapStopping) return false;
+        now = now || Date.now();
+        settleStaleMapInteraction(now);
+        if (mapInteracting) return true;
+        var moving = mapMoving || !!(onlineMap && onlineMap.isMoving && onlineMap.isMoving());
+        if (!moving) {
+          mapMovingAt = 0;
+          return false;
+        }
+        if (!mapMovingAt) {
+          // MapLibre 可能先处于 moving 才收到首个事件：先记时间，超时后再判定滞留
+          mapMovingAt = now;
+          return true;
+        }
+        if (now - mapMovingAt <= 3000) return true;
+        mapMoving = false;
+        mapMovingAt = 0;
+        if (onlineMap && onlineMap.stop) {
+          mapStopping = true;
+          try { onlineMap.stop(); } catch (e) { /* 忽略 */ }
+          mapStopping = false;
+        }
+        return false;
+      }
+
+      function schedulePendingSelfFlush() {
+        if (pendingSelfFlushTimer) return;
+        pendingSelfFlushTimer = global.setTimeout(function () {
+          pendingSelfFlushTimer = null;
+          flushPendingSelfSnapshot();
+        }, 500);
+      }
 
       function flushPendingSelfSnapshot() {
-        if (!pendingSelfSnapshot || destroyed || mapInteracting || mapMoving) return;
+        if (!pendingSelfSnapshot || destroyed) return;
+        if (mapGestureActive()) {
+          schedulePendingSelfFlush();
+          return;
+        }
         var pending = pendingSelfSnapshot;
         pendingSelfSnapshot = null;
         applySelfSnapshot(pending);
@@ -2958,8 +3026,9 @@
       function applySelfSnapshot(loc) {
         if (!loc) return false;
         // 拖动/缩放期间先缓存定位推送，避免 8Hz 数据更新打断手势
-        if (mapInteracting || mapMoving || (onlineMap && onlineMap.isMoving())) {
+        if (mapGestureActive()) {
           pendingSelfSnapshot = loc;
+          schedulePendingSelfFlush();
           return false;
         }
         selfStatus = loc.status || (loc.granted ? "authorized" : "denied");
@@ -3013,7 +3082,6 @@
       var mapInteracting = false;
       var mapPointers = {};
       var mapInteractionAt = 0;
-      var mapMovingAt = 0;
 
       function resetMapInteraction() {
         mapPointers = {};
@@ -3038,16 +3106,9 @@
 
       function refreshStations(options) {
         if (destroyed) return;
-        // 指针事件在个别 WebView 上可能丢失 pointerup，导致 mapInteracting 永久为 true；
-        // 超过 3 秒没有新的指针事件就视为手势已结束，避免地图页只能重进才刷新。
-        if (mapInteracting && mapInteractionAt && Date.now() - mapInteractionAt > 3000) {
-          resetMapInteraction();
-        }
-        if (mapMoving && mapMovingAt && Date.now() - mapMovingAt > 3000) {
-          mapMoving = false;
-          mapMovingAt = 0;
-        }
-        if (listFilterOpen || mapInteracting) {
+        // 手势期间暂停列表与台站刷新，避免 DOM 更新打断拖动/双指缩放；
+        // 超过 3 秒没有新事件视为手势状态滞留并清理，避免刷新被永久跳过。
+        if (listFilterOpen || mapGestureActive()) {
           scheduleStationRefresh();
           return;
         }
@@ -3055,7 +3116,8 @@
         var beforeSig = stationSignature(stations || []);
         return ctx.bridge.call("station.list").then(function (res) {
           // 请求期间用户开始拖动/缩放：丢弃这次结果，等手势结束后再拉
-          if (mapInteracting || mapMoving || (onlineMap && onlineMap.isMoving())) {
+          if (destroyed) return;
+          if (mapGestureActive()) {
             scheduleStationRefresh();
             return;
           }
@@ -3100,7 +3162,7 @@
 
       Array.prototype.forEach.call(topbar.querySelectorAll("[data-mode]"), function (button) {
         button.addEventListener("click", function () {
-          setMode(button.getAttribute("data-mode"));
+          setMode(button.getAttribute("data-mode"), true);
         });
       });
       compass.addEventListener("click", toggleOrientation);
@@ -3366,6 +3428,9 @@
           resetMapInteraction();
           load();
           requestInitialFix();
+          // 回到前台/恢复页面后补齐后台期间漏掉的定位与轨迹刷新
+          flushPendingSelfSnapshot();
+          if (Object.keys(trackEnabled).length) refreshTracks();
           scheduleStationRefresh();
         },
         onLeave: function () {
@@ -3383,6 +3448,8 @@
           if (stationReloadTimer) { global.clearTimeout(stationReloadTimer); stationReloadTimer = null; }
           if (stationPollTimer) { global.clearInterval(stationPollTimer); stationPollTimer = null; }
           if (stationRefreshTimer) { global.clearTimeout(stationRefreshTimer); stationRefreshTimer = null; }
+          if (pendingSelfFlushTimer) { global.clearTimeout(pendingSelfFlushTimer); pendingSelfFlushTimer = null; }
+          pendingSelfSnapshot = null;
           if (raster) { raster.destroy(); raster = null; }
           clearTimeout(fixTimeoutTimer);
           if (onlineFallbackTimer) global.clearTimeout(onlineFallbackTimer);

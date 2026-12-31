@@ -1,0 +1,75 @@
+/* 独立写频布局外壳（复用 desktop.css 与同一写频渲染函数，仅调整栏宽与精简菜单） */
+body[data-sp-layout] .desk-demo-bar,
+body[data-sp-layout] #pageBack { display: none !important; }
+
+/* A 布局：隐藏左侧大导航，两栏网格 = 左配置/连接栏(380px) + 右宽表格(自适应) */
+body[data-sp-layout="a"] #deskApp .desk-nav { display: none !important; }
+body[data-sp-layout="a"] #deskApp {
+  grid-template-columns: 380px minmax(0, 1fr) !important;
+}
+body[data-sp-layout="a"] #deskApp > .desk-page {
+  grid-column: 1 !important;
+}
+body[data-sp-layout="a"] #deskApp > .desk-programmer-panel {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+}
+body[data-sp-layout="a"] #deskApp > .desk-main {
+  display: none !important;
+}
+
+/* B 布局：精简左侧菜单（桌面默认导航宽 196px）+ 400px 左配置栏 + 右侧宽表格 */
+body[data-sp-layout="b"] #deskApp {
+  grid-template-columns: var(--desk-nav-w) 380px minmax(0, 1fr) !important;
+}
+body[data-sp-layout="b"] #deskApp > .desk-page {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+}
+body[data-sp-layout="b"] #deskApp > .desk-programmer-panel {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+}
+body[data-sp-layout="b"] #deskApp > .desk-main {
+  display: none !important;
+}
+body[data-sp-layout="b"] #deskApp .desk-nav-foot,
+body[data-sp-layout] .desk-link-status,
+body[data-sp-layout] .desk-radio-status {
+  display: none !important;
+}
+
+.sp-shell-tools { display: inline-flex; gap: 6px; margin-left: auto; align-items: center; }
+body.sp-embed .sp-shell-tools { display: none !important; }
+
+/* 独立页不展示手机端「访问端与连接」里的手机目标信息卡片，保持写频连接区干净（同一 DOM，只隐藏无关分组） */
+body[data-sp-layout] #settingsSubBody > .desk-settings-group:first-child {
+  display: none !important;
+}
+
+body.sp-standalone-page .desk-nav-foot { display: none !important; }
+
+body.sp-standalone-page .desk-link-status { display: flex !important; }
+body.sp-standalone-page .desk-radio-status { display: none !important; }
+
+body.sp-standalone-page .desk-page-head,
+body.sp-standalone-page .desk-programmer-head,
+#deskApp[data-programmer="true"] .desk-page-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-height: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 14px;
+}
+
+#deskApp[data-programmer="true"] .desk-page-title,
+body.sp-standalone-page .desk-page-title,
+body.sp-standalone-page .desk-programmer-title {
+  line-height: 1.3;
+}
+
+.sp-lang-switch {
+  margin-left: auto !important;
+}

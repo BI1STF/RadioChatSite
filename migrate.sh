@@ -160,6 +160,9 @@ REQUIRED_FILES=(
   "demo/js/satellite-ephemeris.js"
   "demo/vendor/satellite.min.js"
   "assets/app-icon.png"
+  "programmer/index.html"
+  "programmer/desktop/desktop.js"
+  "programmer/js/programmer-local-bridge.js"
   "robots.txt"
   "sitemap.xml"
 )

@@ -351,6 +351,16 @@
       RC.unread.setCw(count);
       RC.shell.updateNav();
     });
+
+    // 普通消息：未读与提示必须脱离会话页生命周期，停留地图/通讯录等页面也能及时更新
+    RC.bridge.on("chat.onMessage", function (payload) {
+      var message = payload && payload.message;
+      if (!message || message.direction !== "rx") return;
+      RC.unread.onIncoming(message);
+      RC.shell.toast(RC.i18n.t("web.msg.received"));
+      RC.shell.updateStation({ led: "rx" });
+      setTimeout(function () { RC.shell.updateStation({ led: "idle" }); }, 1500);
+    });
     RC.bridge.call("cw.unread").then(function (res) {
       if (res && typeof res.count === "number") RC.unread.setCw(res.count);
     }).catch(function () {});

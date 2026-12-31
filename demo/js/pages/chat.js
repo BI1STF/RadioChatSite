@@ -651,6 +651,7 @@
       activeSession = baseCallsign(session);
       // 当前会话是发送目标的唯一来源：广播会 enter("")，私聊记录带 SSID 的目标
       RC.session.enter(session, RC.session.resolve(messages, session));
+      RC.unread.setActiveSession(activeSession);
       if (activeSession) RC.unread.markRead(activeSession);
 
       // 同一联系人的台站列表：只有多台台站时才显示切换条
@@ -1501,7 +1502,7 @@
           upsert(payload.message);
           return;
         }
-        RC.unread.onIncoming(payload.message, activeSession);
+        // 未读计数与跨页 toast 由全局监听统一处理；这里只负责把属于当前会话的消息上屏
         if (!inSession(payload.message)) return;
         // 图片消息的事件载荷不带 mediaUrl（原生侧要查资源表），直接插入会显示成
         // 「图片已删除」；重拉一次列表才能拿到正确的图片地址
@@ -1510,9 +1511,6 @@
           return;
         }
         upsert(payload.message);
-        ctx.toast(RC.i18n.t("web.msg.received"));
-        RC.shell.updateStation({ led: "rx" });
-        setTimeout(function () { RC.shell.updateStation({ led: "idle" }); }, 1500);
       });
 
       ctx.onNative("voice.onPeer", function (payload) {
@@ -1738,6 +1736,7 @@
           // 离开会话页后不再"正在看某个会话"，否则入站会被误判为已读
           activeSession = "";
           activeTarget = "";
+          RC.unread.setActiveSession(null);
           retryDeadlines = {};
           if (retryTicker) {
             clearInterval(retryTicker);

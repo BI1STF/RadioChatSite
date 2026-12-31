@@ -227,6 +227,11 @@
 
       // 统一订阅：页面离开时由骨架自动退订，避免各页面重复维护 offsets
       ctx.onNative("contact.onChanged", function () { load(); });
+      // 收到新消息后未读角标会变化：通讯录页停留时同步重绘
+      ctx.onNative("chat.onMessage", function (payload) {
+        if (!payload || !payload.message || payload.message.direction !== "rx") return;
+        load();
+      });
       ctx.onNative("config.onChanged", function (payload) {
         if (!payload || typeof payload.aprsLinkMode !== "string") return;
         if ((ownConfig.aprsLinkMode || "audio") !== payload.aprsLinkMode) load();
