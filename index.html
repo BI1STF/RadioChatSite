@@ -31,9 +31,9 @@
     <link rel="icon" type="image/png" href="assets/app-icon.png" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="preconnect" href="https://celestrak.org" crossorigin />
-    <link rel="stylesheet" href="css/site.css?v=20261231a" />
+    <link rel="stylesheet" href="css/site.css?v=20270102a" />
     <script defer src="demo/vendor/satellite.min.js"></script>
-    <script defer src="demo/js/satellite-ephemeris.js?v=20261231a"></script>
+    <script defer src="demo/js/satellite-ephemeris.js?v=20270102a"></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -508,7 +508,7 @@
                   title="RadioChat 移动端演示页"
                   data-i18n="demo.iframe.mobile.title"
                   data-i18n-attr="title"
-                  src="demo/index.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261231a"
+                  src="demo/index.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20270102a"
                   scrolling="no"
                   tabindex="-1"
                 ></iframe>
@@ -553,7 +553,7 @@
                       title="RadioChat 桌面端演示页"
                       data-i18n="demo.iframe.desktop.title"
                       data-i18n-attr="title"
-                      src="demo/desktop.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20261231a"
+                      src="demo/desktop.html?embed=1&amp;theme=light&amp;lang=zh-Hans&amp;v=20270102a"
                       scrolling="no"
                       tabindex="-1"
                     ></iframe>
@@ -807,6 +807,38 @@
               </div>
             </div>
 
+            <div class="tested-firmware">
+              <div class="tested-firmware-head">
+                <span class="firmware-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"></rect><path d="M9.5 2.5v3.5M14.5 2.5v3.5M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"></path></svg>
+                </span>
+                <div>
+                  <h3 data-i18n="download.tested.title">测试过的手台固件</h3>
+                  <p data-i18n="download.tested.desc">已在 RadioChat 上实测可用的手台固件与 TNC 插件，刷机与安装说明请查看对应仓库。</p>
+                </div>
+              </div>
+              <div class="tested-firmware-grid">
+                <article class="tested-firmware-item">
+                  <h4 data-i18n="download.tested.k5apr.name">K5-APRS</h4>
+                  <span class="tested-firmware-meta" data-i18n="download.tested.k5apr.meta">泉盛 UV-K5 · nsnw/uv-k5-aprs</span>
+                  <p data-i18n="download.tested.k5apr.desc">泉盛 UV-K5 开源 APRS 固件：支持接收、信标、数字中继、消息与 KISS TNC，无需硬件改装。</p>
+                  <a class="btn btn-ghost firmware-link" href="https://github.com/nsnw/uv-k5-aprs" target="_blank" rel="noopener noreferrer">
+                    <span data-i18n="download.tested.k5apr.action">查看 K5-APRS 仓库</span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg>
+                  </a>
+                </article>
+                <article class="tested-firmware-item">
+                  <h4 data-i18n="download.tested.f4tnc.name">F4HWN KISS TNC 插件</h4>
+                  <span class="tested-firmware-meta" data-i18n="download.tested.f4tnc.meta">泉盛 UV-K1 / UV-K5 V3 · F4HWN Fusion</span>
+                  <p data-i18n="download.tested.f4tnc.desc">F4HWN Fusion 固件的 KISS TNC 叠加应用；在 UV Studio 的 App Manager 中安装，并在电台 Apps 菜单中启动。</p>
+                  <a class="btn btn-ghost firmware-link" href="https://github.com/armel/uv-k1-k5v3-firmware-custom/tree/main/App/apps/kisstnc" target="_blank" rel="noopener noreferrer">
+                    <span data-i18n="download.tested.f4tnc.action">查看 TNC 插件</span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg>
+                  </a>
+                </article>
+              </div>
+            </div>
+
           </div>
         </div>
       </section>
@@ -854,8 +886,8 @@
       </div>
     </footer>
 
-    <script src="js/site-i18n.js?v=20261231a"></script>
-    <script src="js/demo-events.js?v=20261231a"></script>
-    <script src="js/site.js?v=20261231a"></script>
+    <script src="js/site-i18n.js?v=20270102a"></script>
+    <script src="js/demo-events.js?v=20270102a"></script>
+    <script src="js/site.js?v=20270102a"></script>
   </body>
 </html>

@@ -2175,6 +2175,84 @@ canvas {
   transform: translate(2px, -2px);
 }
 
+.tested-firmware {
+  position: relative;
+  margin-top: 22px;
+  padding: 20px 22px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--line);
+}
+
+.tested-firmware-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.tested-firmware-head h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.tested-firmware-head p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.84rem;
+  line-height: 1.7;
+}
+
+.tested-firmware-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tested-firmware-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.tested-firmware-item h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.tested-firmware-meta {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--text-3);
+}
+
+.tested-firmware-item p {
+  flex: 1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+
+.tested-firmware-item .firmware-link {
+  margin-top: 4px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.76rem;
+}
+
 .contact-cta {
   position: relative;
   display: flex;
@@ -2785,6 +2863,14 @@ canvas {
 
   .firmware-links {
     justify-content: flex-start;
+  }
+
+  .tested-firmware {
+    padding: 18px;
+  }
+
+  .tested-firmware-grid {
+    grid-template-columns: 1fr;
   }
 
   .contact-cta {
